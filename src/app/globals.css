@@ -1,0 +1,60 @@
+@import "tailwindcss";
+
+@theme {
+  --color-brand: #1747d1;
+  --color-brand-2: #2b62f0;
+  --color-night: #0f1f5c;
+  --color-orange: #ff7a1a;
+  --color-orange-dark: #ec6a0c;
+  --color-sky: #eaf0ff;
+  --color-peach: #fff1e6;
+  --color-ink: #121a33;
+  --color-mute: #5a6482;
+  --color-line: #e3e7f0;
+  --color-soft: #f6f8fc;
+  --color-ok: #127a4a;
+  --font-sans: var(--font-jakarta), system-ui, sans-serif;
+}
+
+html {
+  color-scheme: light;
+}
+
+body {
+  background: #fff;
+  color: var(--color-ink);
+  overflow-x: clip;
+}
+
+@utility btn {
+  @apply inline-flex items-center justify-center rounded-[10px] px-4 py-2.5 text-sm font-bold whitespace-nowrap cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed;
+}
+
+@utility btn-orange {
+  @apply btn bg-orange text-white hover:bg-orange-dark;
+}
+
+@utility btn-blue {
+  @apply btn bg-brand text-white hover:bg-night;
+}
+
+@utility btn-ghost {
+  @apply btn border-[1.5px] border-line text-ink hover:border-brand;
+}
+
+@utility input {
+  @apply w-full rounded-xl border-[1.5px] border-line bg-white px-3 py-2.5 text-[15px] outline-none focus:border-brand;
+}
+
+@utility label {
+  @apply block text-[13px] font-semibold text-mute mb-1;
+}
+
+@utility card {
+  @apply rounded-2xl border border-line bg-white p-5;
+}
+
+@utility container-x {
+  @apply mx-auto w-full max-w-6xl px-4 sm:px-6;
+}
+
