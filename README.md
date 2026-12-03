@@ -24,16 +24,16 @@ Bahasa Indonesia default, tombol ID / EN di kanan atas.
 | Fitur | Halaman |
 | --- | --- |
 | Kalender ketersediaan + pilih tanggal & jam ambil | `/barang/[id]` |
-| Bayar lewat Xendit Invoice (mode tes: GoPay, e-wallet lain, QRIS, VA, kartu) | `/pesanan/[id]` |
-| Webhook Xendit: pesanan otomatis jadi "Dibayar" | `/api/xendit/webhook` |
+| Bayar lewat Midtrans Snap (sandbox: GoPay, QRIS, VA, kartu) | `/pesanan/[id]` |
+| Webhook Midtrans: pesanan otomatis jadi "Dibayar" | `/api/midtrans/notify` |
 | Dana ditahan SewaIn, komisi 10%, pendapatan pemilik | `/pesanan/[id]`, `/admin?tab=keuangan` |
 | Pembatalan: gratis ≥24 jam sebelum ambil, setelah itu 50% sewa kembali, deposit selalu penuh | `/pesanan/[id]` |
-| Refund otomatis lewat Xendit, kalau tidak bisa masuk daftar refund manual admin | `/admin?tab=keuangan` |
+| Refund otomatis lewat Midtrans, kalau tidak bisa masuk daftar refund manual admin | `/admin?tab=keuangan` |
 | Pemilik konfirmasi barang kembali → deposit kembali, pendapatan dicatat | `/pesanan/[id]` |
 | Chat real-time penyewa ↔ pemilik (nomor HP disembunyikan sebelum bayar) | `/chat`, `/chat/[id]` |
 | Nomor HP / WhatsApp pemilik muncul setelah bayar | `/pesanan/[id]` |
 
-Panduan setup Milestone 2 (SQL, Xendit mode tes, env Vercel): lihat bagian **Milestone 2: setup pembayaran** di bawah.
+Panduan setup Milestone 2 (SQL, Midtrans sandbox, env Vercel): lihat bagian **Milestone 2: setup pembayaran** di bawah.
 
 Belum termasuk: denda terlambat (add-on), ulasan, notifikasi email/WhatsApp.
 
@@ -44,7 +44,7 @@ Belum termasuk: denda terlambat (add-on), ulasan, notifikasi email/WhatsApp.
 - Pengguna tidak bisa menyetujui KTP sendiri atau menjadikan diri admin. Admin hanya bisa ditambah lewat SQL Editor.
 - Hanya pengguna dengan KTP disetujui yang bisa menyewakan barang.
 - Nomor HP tidak pernah ditampilkan ke publik.
-- Browser hanya memakai *publishable / anon key*. *Secret key* Supabase dan *Secret key* Xendit hanya disimpan di Environment Variables Vercel (tanpa awalan `NEXT_PUBLIC_`), dipakai di server untuk webhook pembayaran. **Jangan pernah** menaruhnya di kode, di chat, atau di variabel `NEXT_PUBLIC_...`.
+- Browser hanya memakai *publishable / anon key*. *Secret key* Supabase dan *Server Key* Midtrans hanya disimpan di Environment Variables Vercel (tanpa awalan `NEXT_PUBLIC_`), dipakai di server untuk webhook pembayaran. **Jangan pernah** menaruhnya di kode, di chat, atau di variabel `NEXT_PUBLIC_...`.
 
 ---
 
@@ -111,12 +111,18 @@ Login email sudah cukup untuk mulai. Untuk Google:
 ## Milestone 2: setup pembayaran
 
 1. **SQL**: buka [`supabase/migrations/0002_milestone2.sql`](supabase/migrations/0002_milestone2.sql) → Copy raw file → Supabase **SQL Editor** → **New query** → tempel → **Run** (harus *Success*).
-2. **Xendit (mode tes)**: daftar gratis di [dashboard.xendit.co](https://dashboard.xendit.co/register/), pastikan tombol **Test Mode** aktif.
-   - **Settings → API Keys → Generate secret key** → beri izin **Write** untuk *Money-in* → salin (`xnd_development_...`).
-   - **Settings → Webhooks** → salin **Verification token**, lalu di bagian **Invoices → Invoice paid** isi `https://ALAMAT-VERCEL/api/xendit/webhook` → **Save**.
-3. **Supabase secret key**: **Project Settings → API Keys** → bagian **Secret keys** → salin (`sb_secret_...`).
-4. **Vercel → Settings → Environment Variables**: `XENDIT_SECRET_KEY`, `XENDIT_CALLBACK_TOKEN`, `SUPABASE_SECRET_KEY` → lalu **Redeploy**.
-5. Cek: buka `https://ALAMAT-VERCEL/api/xendit/webhook` → harus muncul `"ready":true`.
+2. **Midtrans Sandbox**: daftar gratis di [dashboard.midtrans.com](https://dashboard.midtrans.com), pastikan mode **Sandbox** (pojok kiri atas) → **Settings → Access Keys** → salin **Server Key** (`SB-Mid-server-...`).
+3. **Supabase secret key**: **Project Settings → API Keys** → bagian **Secret keys** → salin (`sb_secret_...`). Kalau belum ada, tekan **Add new secret key**.
+4. **Vercel → Settings → Environment Variables**, tambahkan:
+   - `MIDTRANS_SERVER_KEY` = Server Key Midtrans
+   - `SUPABASE_SECRET_KEY` = secret key Supabase
+   - `MIDTRANS_IS_PRODUCTION` = `false`
+
+   Lalu **Deployments → ⋯ → Redeploy**.
+5. **Webhook**: Midtrans (Sandbox) → **Settings → Payment** (Notification URL) → isi `https://ALAMAT-VERCEL/api/midtrans/notify` → **Save**.
+6. Cek: buka `https://ALAMAT-VERCEL/api/midtrans/notify` di browser → harus muncul `"ready":true`.
+
+Cara uji GoPay di sandbox: pilih GoPay di halaman bayar. Di HP akan dibuka simulator GoPay; di laptop muncul QR, salin alamat gambar QR lalu tempel di [simulator QRIS](https://simulator.sandbox.midtrans.com/v2/qris/index) dan tekan bayar.
 
 ---
 

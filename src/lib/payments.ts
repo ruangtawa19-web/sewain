@@ -1,24 +1,22 @@
 import { createAdminClient, hasSecretKey } from "./supabase/admin";
-import { createInvoice, findInvoice, hasXendit, normalizeStatus, refund, type XenditInvoice } from "./xendit";
+import { createSnap, getStatus, hasMidtrans, normalizeStatus, refund, type MidtransStatus } from "./midtrans";
 
-// Catatan kolom database: bookings.snap_token = id invoice Xendit, bookings.snap_url = link bayar,
-// bookings.midtrans_txn_id = id invoice yang dibayar (nama kolom dari versi awal).
-export const paymentsReady = hasXendit && hasSecretKey;
+export const paymentsReady = hasMidtrans && hasSecretKey;
 
-/** Simpan status invoice Xendit ke database. */
-export async function applyInvoice(inv: XenditInvoice) {
+/** Simpan status pembayaran dari Midtrans ke database. */
+export async function applyMidtransStatus(s: MidtransStatus) {
   const admin = createAdminClient();
   const { data, error } = await admin.rpc("apply_payment", {
-    p_code: inv.external_id,
-    p_status: normalizeStatus(inv),
-    p_gross: Number(inv.paid_amount ?? inv.amount),
-    p_payment_type: (inv.payment_channel ?? inv.payment_method ?? "").toLowerCase() || null,
-    p_txn_id: inv.id,
+    p_code: s.order_id,
+    p_status: normalizeStatus(s),
+    p_gross: Number(s.gross_amount),
+    p_payment_type: s.payment_type ?? null,
+    p_txn_id: s.transaction_id ?? null,
   });
   if (error) throw error;
   if (data === "conflict_refund") {
     // Dibayar setelah tanggalnya diambil orang lain: coba kembalikan otomatis.
-    const { data: b } = await admin.from("bookings").select("id").eq("code", inv.external_id).maybeSingle();
+    const { data: b } = await admin.from("bookings").select("id").eq("code", s.order_id).maybeSingle();
     if (b) {
       const { data: r } = await admin.from("refunds").select("id").eq("booking_id", b.id).eq("kind", "conflict").maybeSingle();
       if (r) await tryAutoRefund(r.id);
@@ -27,19 +25,19 @@ export async function applyInvoice(inv: XenditInvoice) {
   return data as string;
 }
 
-/** Tanya Xendit langsung (cadangan kalau webhook belum masuk). */
+/** Tanya Midtrans langsung (cadangan kalau webhook belum masuk). */
 export async function syncBookingPayment(code: string) {
   if (!paymentsReady) return null;
   try {
-    const inv = await findInvoice(code);
-    if (!inv) return null;
-    return await applyInvoice(inv);
+    const s = await getStatus(code);
+    if (!s || s.status_code === "404") return null;
+    return await applyMidtransStatus(s);
   } catch {
     return null;
   }
 }
 
-/** Buat (atau pakai ulang) halaman bayar Xendit untuk pesanan. Mengembalikan URL. */
+/** Buat (atau pakai ulang) halaman bayar Midtrans Snap untuk pesanan. Mengembalikan URL. */
 export async function startPayment(bookingId: string, renter: { name: string; email?: string | null; phone?: string | null }, origin: string) {
   const admin = createAdminClient();
   const { data: b, error } = await admin
@@ -50,24 +48,24 @@ export async function startPayment(bookingId: string, renter: { name: string; em
   if (error || !b) throw error ?? new Error("booking not found");
   if (b.status !== "pending_payment" || new Date(b.expires_at).getTime() < Date.now()) return null;
   if (b.snap_url) return b.snap_url as string;
-  const inv = await createInvoice(b, renter, `${origin}/pesanan/${b.id}`);
-  await admin.from("bookings").update({ snap_token: inv.id, snap_url: inv.invoice_url }).eq("id", b.id);
-  return inv.invoice_url;
+  const snap = await createSnap(b, renter, `${origin}/pesanan/${b.id}`);
+  await admin.from("bookings").update({ snap_token: snap.token, snap_url: snap.redirect_url }).eq("id", b.id);
+  return snap.redirect_url;
 }
 
-/** Coba refund otomatis lewat Xendit. Kalau gagal, tetap di daftar refund manual admin. */
+/** Coba refund otomatis lewat Midtrans. Kalau gagal, tetap di daftar refund manual admin. */
 export async function tryAutoRefund(refundId: string | null | undefined) {
   if (!refundId || !paymentsReady) return false;
   try {
     const admin = createAdminClient();
     const { data: r } = await admin
       .from("refunds")
-      .select("id, amount, status, booking:bookings(midtrans_txn_id)")
+      .select("id, amount, kind, status, booking:bookings(code, payment_type)")
       .eq("id", refundId)
       .single();
-    const invoiceId = (r?.booking as unknown as { midtrans_txn_id: string | null } | null)?.midtrans_txn_id;
-    if (!r || r.status !== "manual" || !invoiceId) return false;
-    const res = await refund(invoiceId, r.amount, r.id);
+    const booking = r?.booking as unknown as { code: string; payment_type: string | null } | null;
+    if (!r || r.status !== "manual" || !booking) return false;
+    const res = await refund(booking.code, booking.payment_type, r.amount, r.id, `SewaIn ${r.kind}`);
     if (!res.ok) return false;
     await admin.rpc("mark_refund_auto", { p_id: r.id, p_ref: res.ref });
     return true;

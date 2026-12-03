@@ -1,5 +1,5 @@
 -- =====================================================================
--- SewaIn — Milestone 2: pemesanan, kalender, pembayaran (Xendit),
+-- SewaIn — Milestone 2: pemesanan, kalender, pembayaran Midtrans,
 -- dana ditahan + komisi 10%, pembatalan & refund, chat.
 -- Jalankan SETELAH 0001_milestone1.sql. Aman dijalankan ulang.
 -- =====================================================================
@@ -11,7 +11,7 @@ create extension if not exists btree_gist with schema extensions;
 -- ---------------------------------------------------------------------
 create table if not exists public.bookings (
   id                uuid primary key default gen_random_uuid(),
-  code              text not null unique,               -- kode pesanan (external_id di Xendit)
+  code              text not null unique,               -- order_id di Midtrans
   item_id           uuid not null references public.items (id) on delete restrict,
   item_title        text not null,
   owner_id          uuid not null references auth.users (id),
@@ -58,7 +58,7 @@ begin
   end if;
 end $$;
 
--- Uang yang harus dikembalikan ke penyewa (otomatis lewat payment gateway, atau manual oleh admin).
+-- Uang yang harus dikembalikan ke penyewa (otomatis lewat Midtrans, atau manual oleh admin).
 create table if not exists public.refunds (
   id            uuid primary key default gen_random_uuid(),
   booking_id    uuid not null references public.bookings (id) on delete cascade,
@@ -281,7 +281,7 @@ begin
 end;
 $$;
 
--- Dipanggil HANYA oleh server (webhook pembayaran) dengan secret key.
+-- Dipanggil HANYA oleh server (webhook Midtrans) dengan secret key.
 create or replace function public.apply_payment(
   p_code text, p_status text, p_gross numeric, p_payment_type text, p_txn_id text
 ) returns text
@@ -327,7 +327,7 @@ begin
 end;
 $$;
 
--- Server menandai refund berhasil otomatis lewat payment gateway.
+-- Server menandai refund berhasil otomatis lewat Midtrans.
 create or replace function public.mark_refund_auto(p_id uuid, p_ref text)
 returns void language sql security definer set search_path = public as $$
   update public.refunds set status = 'done_auto', midtrans_ref = p_ref, done_at = now()
@@ -467,7 +467,7 @@ grant select on public.bookings, public.refunds, public.payouts, public.conversa
 revoke insert, update, delete on public.bookings, public.refunds, public.payouts, public.conversations from anon, authenticated;
 grant insert (conversation_id, sender_id, body) on public.messages to authenticated;
 
--- service_role = server (webhook pembayaran). Melewati RLS, hanya dipakai di server.
+-- service_role = server (webhook Midtrans). Melewati RLS, hanya dipakai di server.
 grant select, insert, update, delete on public.bookings, public.refunds, public.payouts,
   public.conversations, public.messages to service_role;
 grant select on public.items, public.profiles to service_role;
