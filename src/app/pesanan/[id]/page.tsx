@@ -1,0 +1,220 @@
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+import { getT } from "@/lib/lang";
+import { rp } from "@/lib/dict";
+import { isConfigured } from "@/lib/supabase/env";
+import { getSession } from "@/lib/supabase/server";
+import { SetupNotice } from "@/components/SetupNotice";
+import { STATUS_STYLE, bookingError, cancelRefund, fmtDateTime, fmtDay, nowMs, waLink, type Booking } from "@/lib/booking";
+import { paymentsReady, syncBookingPayment } from "@/lib/payments";
+import { MIDTRANS_PROD } from "@/lib/midtrans";
+import { cancelBooking, checkPayment, completeBooking, payBooking } from "./actions";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const SELECT = "*";
+
+type Refund = { id: string; amount: number; kind: "cancel" | "owner_cancel" | "deposit" | "conflict"; status: "manual" | "done_auto" | "done_manual"; created_at: string };
+type Payout = { id: string; amount: number; status: "to_pay" | "paid" };
+type Contact = { owner_name: string; owner_phone: string | null; renter_name: string; renter_phone: string | null };
+
+export default async function BookingPage({ params, searchParams }: PageProps<"/pesanan/[id]">) {
+  const { lang, t } = await getT();
+  if (!isConfigured) return <SetupNotice t={t} />;
+  const { id } = await params;
+  if (!UUID.test(id)) notFound();
+  const { supabase, user } = await getSession();
+  if (!user) redirect(`/masuk?next=/pesanan/${id}`);
+  const sp = await searchParams;
+
+  let { data } = await supabase.from("bookings").select(SELECT).eq("id", id).maybeSingle();
+  if (!data) notFound();
+  // Kalau masih menunggu bayar, tanya Midtrans langsung (cadangan kalau webhook terlambat).
+  if (data.status === "pending_payment" && paymentsReady) {
+    const r = await syncBookingPayment(data.code);
+    if (r && r !== "ignored" && r !== "not_found") ({ data } = await supabase.from("bookings").select(SELECT).eq("id", id).maybeSingle());
+  }
+  const b = data as Booking;
+  const isRenter = b.renter_id === user.id;
+  const isOwner = b.owner_id === user.id;
+  const now = nowMs();
+  const status = b.status === "pending_payment" && new Date(b.expires_at).getTime() < now ? "expired" : b.status;
+
+  const [{ data: refunds }, { data: payouts }, { data: contacts }, { data: conv }] = await Promise.all([
+    supabase.from("refunds").select("id, amount, kind, status, created_at").eq("booking_id", id).order("created_at"),
+    supabase.from("payouts").select("id, amount, status").eq("booking_id", id),
+    supabase.rpc("booking_contacts", { p_id: id }),
+    supabase.from("conversations").select("id").eq("item_id", b.item_id).eq("renter_id", b.renter_id).maybeSingle(),
+  ]);
+  const contact = ((contacts ?? []) as Contact[])[0];
+  const refund = cancelRefund(b, isRenter, now);
+  const errCode = typeof sp.e === "string" ? sp.e : null;
+
+  const rfLabel = { manual: t.rf_manual, done_auto: t.rf_done_auto, done_manual: t.rf_done_manual };
+  const kindLabel = { cancel: t.kind_cancel, owner_cancel: t.kind_owner_cancel, deposit: t.kind_deposit, conflict: t.kind_conflict };
+  const row = "flex justify-between gap-3 py-2 border-b border-dashed border-line text-sm";
+
+  return (
+    <div className="container-x py-6 max-w-2xl">
+      <Link href={isOwner ? "/pesanan?tab=masuk" : "/pesanan"} className="text-sm text-mute">{t.back_bookings}</Link>
+      <div className="flex flex-wrap items-start justify-between gap-3 mt-3 mb-4">
+        <div>
+          <h1 className="text-2xl font-extrabold tracking-tight">
+            <Link href={`/barang/${b.item_id}`}>{b.item_title}</Link>
+          </h1>
+          <p className="text-sm text-mute">{t.booking_code}: <b className="text-ink">{b.code}</b></p>
+        </div>
+        <span className={`rounded-full px-3 py-1.5 text-xs font-bold ${STATUS_STYLE[status]}`}>{t[`st_${status}`]}</span>
+      </div>
+
+      {errCode && <p className="bg-red-50 text-red-800 rounded-xl px-4 py-3 text-sm font-semibold mb-4">{bookingError(t, errCode)}</p>}
+
+      <div className="card mb-4 grid sm:grid-cols-2 gap-3">
+        <div>
+          <small className="label">{t.pickup}</small>
+          <b>{fmtDateTime(b.pickup_at, lang)} WIB</b>
+          <span className="block text-xs text-mute">{fmtDay(b.start_date, lang)}</span>
+        </div>
+        <div>
+          <small className="label">{t.return_by}</small>
+          <b>{fmtDateTime(b.return_due_at, lang)} WIB</b>
+          <span className="block text-xs text-mute">{b.days} {t.per_day}</span>
+        </div>
+      </div>
+
+      {/* Bayar */}
+      {status === "pending_payment" && isRenter && (
+        <div className="card mb-4 border-orange">
+          <p className="text-sm mb-3">{t.pay_before(fmtDateTime(b.expires_at, lang) + " WIB")}</p>
+          <form action={payBooking}>
+            <input type="hidden" name="id" value={b.id} />
+            <button className="btn-orange w-full h-12 text-[15px]">{t.pay_now} · {rp(b.total_amount)}</button>
+          </form>
+          {b.snap_url && (
+            <form action={checkPayment} className="mt-2">
+              <input type="hidden" name="id" value={b.id} />
+              <button className="btn-ghost w-full">{t.check_status}</button>
+            </form>
+          )}
+          {!MIDTRANS_PROD && <p className="text-xs text-mute mt-2 text-center">{t.sandbox_note}</p>}
+        </div>
+      )}
+      {status === "paid" && (
+        <p className="bg-[#eaf7f0] text-[#0d5c37] rounded-xl px-4 py-3 text-sm mb-4">{isRenter ? t.paid_note_renter : t.paid_note_owner}</p>
+      )}
+      {status === "cancelled" && (
+        <p className="bg-soft text-mute rounded-xl px-4 py-3 text-sm mb-4">
+          {b.cancel_reason === "paid_after_expiry" ? t.cancelled_late_pay : b.cancel_reason === "owner" ? t.cancelled_by_owner : t.cancelled_by_renter}
+        </p>
+      )}
+
+      {/* Kontak: hanya setelah bayar */}
+      <div className="card mb-4">
+        <h2 className="font-bold mb-2">{t.contact_h}</h2>
+        {contact ? (
+          <div className="grid gap-3">
+            {[
+              { label: t.owner_label, name: contact.owner_name, phone: contact.owner_phone, show: !isOwner },
+              { label: t.renter_label, name: contact.renter_name, phone: contact.renter_phone, show: !isRenter },
+            ]
+              .filter((c) => c.show)
+              .map((c) => (
+                <div key={c.label} className="flex flex-wrap items-center gap-2">
+                  <div className="flex-1 min-w-[10rem]">
+                    <small className="block text-xs text-mute">{c.label}</small>
+                    <b>{c.name}</b> {c.phone ? <span className="tabular-nums">· {c.phone}</span> : <span className="text-mute">· {t.no_phone}</span>}
+                  </div>
+                  {c.phone && (
+                    <>
+                      <a href={waLink(c.phone)} target="_blank" rel="noreferrer" className="btn bg-[#25d366] text-white">{t.whatsapp}</a>
+                      <a href={`tel:${c.phone}`} className="btn-ghost">{t.call}</a>
+                    </>
+                  )}
+                </div>
+              ))}
+          </div>
+        ) : (
+          <p className="text-sm text-mute">🔒 {t.contact_locked}</p>
+        )}
+        {conv && (
+          <Link href={`/chat/${conv.id}`} className="btn-ghost mt-3">💬 {t.open_chat}</Link>
+        )}
+      </div>
+
+      {/* Rincian uang */}
+      <div className="card mb-4">
+        <h2 className="font-bold mb-1">{t.money_h}</h2>
+        <div className={row}><span>{t.rental_row(b.days)}</span><b className="tabular-nums">{rp(b.rental_amount)}</b></div>
+        <div className={row}><span>{t.deposit_row}</span><b className="tabular-nums">{rp(b.deposit)}</b></div>
+        <div className={`${row} font-extrabold`}><span>{t.total_paid}</span><span className="tabular-nums">{rp(b.total_amount)}</span></div>
+        {isOwner && (
+          <>
+            <div className={row}><span>{t.fee_row}</span><span className="tabular-nums">− {rp(b.platform_fee)}</span></div>
+            <div className={`${row} border-b-0`}><span>{t.owner_gets}</span><b className="tabular-nums">{rp(b.rental_amount - b.platform_fee)}</b></div>
+          </>
+        )}
+      </div>
+
+      {(refunds ?? []).length > 0 && (
+        <div className="card mb-4">
+          <h2 className="font-bold mb-1">{t.refunds_h}</h2>
+          {((refunds ?? []) as Refund[]).map((r) => (
+            <div key={r.id} className={row}>
+              <span>{kindLabel[r.kind]} · <span className={r.status === "manual" ? "text-[#7a3305]" : "text-ok"}>{rfLabel[r.status]}</span></span>
+              <b className="tabular-nums">{rp(r.amount)}</b>
+            </div>
+          ))}
+        </div>
+      )}
+      {isOwner && (payouts ?? []).length > 0 && (
+        <div className="card mb-4">
+          <h2 className="font-bold mb-1">{t.payout_h}</h2>
+          {((payouts ?? []) as Payout[]).map((p) => (
+            <div key={p.id} className={row}>
+              <span className={p.status === "paid" ? "text-ok" : "text-[#7a3305]"}>{p.status === "paid" ? t.po_paid : t.po_to_pay}</span>
+              <b className="tabular-nums">{rp(p.amount)}</b>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Konfirmasi barang kembali (pemilik) */}
+      {isOwner && status === "paid" && (
+        <div className="card mb-4">
+          <h2 className="font-bold mb-1">{t.complete_h}</h2>
+          {now >= new Date(b.pickup_at).getTime() ? (
+            <>
+              <p className="text-sm text-mute mb-3">{t.complete_p}</p>
+              <form action={completeBooking}>
+                <input type="hidden" name="id" value={b.id} />
+                <button className="btn-blue w-full h-11">✓ {t.complete_btn}</button>
+              </form>
+            </>
+          ) : (
+            <p className="text-sm text-mute">{t.complete_wait}</p>
+          )}
+        </div>
+      )}
+
+      {/* Batalkan */}
+      {(status === "pending_payment" || (status === "paid" && now < new Date(b.pickup_at).getTime())) && (
+        <details className="card mb-4">
+          <summary className="cursor-pointer font-bold text-red-700">{t.cancel_h}</summary>
+          <p className="text-sm my-3">
+            {status === "pending_payment"
+              ? t.cancel_unpaid
+              : isOwner
+                ? t.cancel_owner(rp(refund.amount))
+                : refund.full
+                  ? t.cancel_full(rp(refund.amount))
+                  : t.cancel_half(rp(refund.amount))}
+          </p>
+          {status === "paid" && <p className="text-xs text-mute mb-3">{t.book_policy}</p>}
+          <form action={cancelBooking}>
+            <input type="hidden" name="id" value={b.id} />
+            <button className="btn-ghost text-red-700 w-full">{t.cancel_btn}</button>
+          </form>
+        </details>
+      )}
+    </div>
+  );
+}

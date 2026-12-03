@@ -1,0 +1,124 @@
+import Link from "next/link";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { rp, type Dict, type Lang } from "@/lib/dict";
+import { STATUS_STYLE, fmtDateTime, fmtShort, waLink, type Booking } from "@/lib/booking";
+import { markPayoutPaid, markRefundDone } from "./actions";
+
+type Refund = { id: string; booking_id: string; renter_id: string; amount: number; kind: string; created_at: string; booking: { code: string; payment_type: string | null } | null };
+type Payout = { id: string; booking_id: string; owner_id: string; amount: number; created_at: string; booking: { code: string } | null };
+
+// Halaman admin: dana ditahan, komisi, refund manual, transfer ke pemilik.
+export async function Finance({ supabase, t, lang }: { supabase: SupabaseClient; t: Dict; lang: Lang }) {
+  const [{ data: held }, { data: earned }, { data: refunds }, { data: payouts }, { data: recent }] = await Promise.all([
+    supabase.from("bookings").select("total_amount, platform_fee").eq("status", "paid"),
+    supabase.from("bookings").select("commission_earned").gt("commission_earned", 0),
+    supabase.from("refunds").select("id, booking_id, renter_id, amount, kind, created_at, booking:bookings(code, payment_type)").eq("status", "manual").order("created_at"),
+    supabase.from("payouts").select("id, booking_id, owner_id, amount, created_at, booking:bookings(code)").eq("status", "to_pay").order("created_at"),
+    supabase.from("bookings").select("*").order("created_at", { ascending: false }).limit(20),
+  ]);
+  const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
+  const heldTotal = sum((held ?? []).map((b) => b.total_amount));
+  const pendingComm = sum((held ?? []).map((b) => b.platform_fee));
+  const earnedTotal = sum((earned ?? []).map((b) => b.commission_earned));
+  const rf = (refunds ?? []) as unknown as Refund[];
+  const po = (payouts ?? []) as unknown as Payout[];
+
+  const ids = [...new Set([...rf.map((r) => r.renter_id), ...po.map((p) => p.owner_id)])];
+  const { data: people } = ids.length ? await supabase.from("profiles").select("id, full_name, phone").in("id", ids) : { data: [] };
+  const who = new Map((people ?? []).map((p) => [p.id as string, p as { full_name: string; phone: string | null }]));
+  const kindLabel: Record<string, string> = { cancel: t.kind_cancel, owner_cancel: t.kind_owner_cancel, deposit: t.kind_deposit, conflict: t.kind_conflict };
+
+  return (
+    <>
+      <h1 className="text-2xl font-extrabold tracking-tight mb-4">{t.fin_h}</h1>
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-8">
+        <Stat label={t.fin_held} value={rp(heldTotal)} tone="bg-sky text-night" />
+        <Stat label={t.fin_comm} value={rp(earnedTotal)} tone="bg-[#eaf7f0] text-[#0d5c37]" />
+        <Stat label={t.fin_comm_pending} value={rp(pendingComm)} tone="bg-soft text-ink" />
+        <Stat label={t.fin_refund_todo} value={`${rf.length} · ${rp(sum(rf.map((r) => r.amount)))}`} tone="bg-peach text-[#7a3305]" />
+      </div>
+
+      <h2 className="font-bold text-lg mb-1">{t.fin_refund_todo} ({rf.length})</h2>
+      <p className="text-sm text-mute mb-3">{t.fin_refund_hint}</p>
+      {rf.length === 0 && <p className="text-mute mb-6">{t.fin_empty}</p>}
+      <div className="grid gap-3 mb-8">
+        {rf.map((r) => (
+          <div key={r.id} className="card p-4 grid gap-2">
+            <div className="flex flex-wrap justify-between gap-2">
+              <span className="text-sm">
+                <Link href={`/pesanan/${r.booking_id}`} className="font-bold text-brand">{r.booking?.code}</Link> · {kindLabel[r.kind]} · {r.booking?.payment_type ?? "—"}
+              </span>
+              <b className="tabular-nums">{rp(r.amount)}</b>
+            </div>
+            <div>{t.renter_label}: <Person p={who.get(r.renter_id)} t={t} /></div>
+            <form action={markRefundDone} className="flex flex-wrap gap-2">
+              <input type="hidden" name="id" value={r.id} />
+              <input name="note" placeholder={t.note_ph} className="input flex-1 min-w-[12rem] py-2" />
+              <button className="btn-blue">✓ {t.mark_refunded}</button>
+            </form>
+          </div>
+        ))}
+      </div>
+
+      <h2 className="font-bold text-lg mb-1">{t.fin_payout_todo} ({po.length})</h2>
+      <p className="text-sm text-mute mb-3">{t.fin_payout_hint}</p>
+      {po.length === 0 && <p className="text-mute mb-6">{t.fin_empty}</p>}
+      <div className="grid gap-3 mb-8">
+        {po.map((p) => (
+          <div key={p.id} className="card p-4 grid gap-2">
+            <div className="flex flex-wrap justify-between gap-2">
+              <Link href={`/pesanan/${p.booking_id}`} className="font-bold text-brand text-sm">{p.booking?.code}</Link>
+              <b className="tabular-nums">{rp(p.amount)}</b>
+            </div>
+            <div>{t.owner_label}: <Person p={who.get(p.owner_id)} t={t} /></div>
+            <form action={markPayoutPaid} className="flex flex-wrap gap-2">
+              <input type="hidden" name="id" value={p.id} />
+              <input name="note" placeholder={t.note_ph} className="input flex-1 min-w-[12rem] py-2" />
+              <button className="btn-blue">✓ {t.mark_paid}</button>
+            </form>
+          </div>
+        ))}
+      </div>
+
+      <h2 className="font-bold text-lg mb-3">{t.fin_recent}</h2>
+      <ul className="grid gap-2">
+        {((recent ?? []) as Booking[]).map((b) => (
+          <li key={b.id}>
+            <Link href={`/pesanan/${b.id}`} className="card p-3 flex flex-wrap items-center gap-2 text-sm hover:border-brand">
+              <span className="flex-1 min-w-[12rem]">
+                <b>{b.code}</b> · {b.item_title}
+                <span className="block text-xs text-mute">
+                  {fmtShort(b.start_date, lang)} – {fmtShort(b.end_date, lang)} · {fmtDateTime(b.created_at, lang)}
+                </span>
+              </span>
+              <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${STATUS_STYLE[b.status]}`}>{t[`st_${b.status}`]}</span>
+              <b className="tabular-nums w-28 text-right">{rp(b.total_amount)}</b>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+function Person({ p, t }: { p?: { full_name: string; phone: string | null }; t: Dict }) {
+  return (
+    <span className="text-sm">
+      <b>{p?.full_name || "—"}</b>{" "}
+      {p?.phone ? (
+        <a href={waLink(p.phone)} target="_blank" rel="noreferrer" className="text-brand tabular-nums">{p.phone}</a>
+      ) : (
+        <span className="text-mute">· {t.no_phone}</span>
+      )}
+    </span>
+  );
+}
+
+function Stat({ label, value, tone }: { label: string; value: string; tone: string }) {
+  return (
+    <div className={`rounded-2xl px-4 py-3 ${tone}`}>
+      <small className="block text-xs font-bold">{label}</small>
+      <strong className="text-xl tabular-nums">{value}</strong>
+    </div>
+  );
+}

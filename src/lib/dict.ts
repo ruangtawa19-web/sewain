@@ -1,3 +1,5 @@
+import { m2en, m2id, type M2Dict } from "./dict-m2";
+
 export type Lang = "id" | "en";
 
 const id = {
@@ -208,9 +210,10 @@ const id = {
   err_network: "Koneksi bermasalah. Periksa internet lalu coba lagi.",
 };
 
-export type Dict = typeof id;
+type BaseDict = typeof id;
+export type Dict = BaseDict & M2Dict;
 
-const en: Dict = {
+const en: BaseDict = {
   nav_how: "How it works",
   nav_search: "Browse",
   nav_login: "Log in",
@@ -417,7 +420,7 @@ const en: Dict = {
   err_network: "Connection problem. Check your internet and try again.",
 };
 
-export const dict: Record<Lang, Dict> = { id, en };
+export const dict: Record<Lang, Dict> = { id: { ...id, ...m2id }, en: { ...en, ...m2en } };
 
 export const rp = (n: number) => "Rp " + Math.round(n).toLocaleString("id-ID");
 

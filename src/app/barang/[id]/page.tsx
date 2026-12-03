@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getT } from "@/lib/lang";
-import { createClient } from "@/lib/supabase/server";
+import { getSession } from "@/lib/supabase/server";
 import { isConfigured, photoUrl } from "@/lib/supabase/env";
 import { catName, type Category } from "@/lib/dict";
 import { Gallery } from "@/components/Gallery";
-import { PriceBox } from "@/components/PriceBox";
+import { BookingBox, type BookAccess } from "@/components/BookingBox";
+import { jakartaToday } from "@/lib/booking";
+import { startChat } from "./actions";
 import { SetupNotice } from "@/components/SetupNotice";
 
 type ItemDetail = {
@@ -32,7 +34,7 @@ export default async function ItemPage({ params }: PageProps<"/barang/[id]">) {
   const { id } = await params;
   if (!UUID.test(id)) notFound();
 
-  const supabase = await createClient();
+  const { supabase, user, profile } = await getSession();
   const { data } = await supabase
     .from("items")
     .select(
@@ -48,6 +50,16 @@ export default async function ItemPage({ params }: PageProps<"/barang/[id]">) {
     .select("full_name, is_verified, created_at")
     .eq("id", item.owner_id)
     .maybeSingle();
+  const { data: busy } = await supabase.rpc("item_busy_dates", { p_item: item.id });
+  const access: BookAccess = !user
+    ? "guest"
+    : user.id === item.owner_id
+      ? "own"
+      : profile?.ktp_status !== "approved"
+        ? "need_ktp"
+        : !profile?.phone?.trim()
+          ? "need_phone"
+          : "ok";
 
   const urls = [...(item.photos ?? [])].sort((a, b) => a.position - b.position).map((p) => photoUrl(p.path));
   const fmtDate = (d: string) => new Date(d + "T00:00:00").toLocaleDateString(lang === "en" ? "en-GB" : "id-ID", { day: "numeric", month: "short", year: "numeric" });
@@ -83,6 +95,12 @@ export default async function ItemPage({ params }: PageProps<"/barang/[id]">) {
               <span className="text-mute text-[13px]">{t.not_verified}</span>
             )}
           </div>
+          {user?.id !== item.owner_id && (
+            <form action={startChat} className="-mt-2 mb-4">
+              <input type="hidden" name="item_id" value={item.id} />
+              <button className="btn-ghost w-full h-11">💬 {t.chat_owner}</button>
+            </form>
+          )}
 
           {item.description && (
             <div className="mt-5">
@@ -105,7 +123,18 @@ export default async function ItemPage({ params }: PageProps<"/barang/[id]">) {
             <p className="text-mute text-sm">{t.dep_p}</p>
           </div>
         </div>
-        <PriceBox lang={lang} price={item.price_per_day} deposit={item.deposit} available={item.is_available} />
+        <BookingBox
+          lang={lang}
+          itemId={item.id}
+          price={item.price_per_day}
+          deposit={item.deposit}
+          available={item.is_available}
+          availFrom={item.available_from}
+          availUntil={item.available_until}
+          busy={(busy ?? []) as { start_date: string; end_date: string }[]}
+          today={jakartaToday()}
+          access={access}
+        />
       </div>
     </div>
   );

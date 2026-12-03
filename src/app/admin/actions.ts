@@ -14,3 +14,17 @@ export async function reviewKtp(formData: FormData) {
     .eq("id", String(formData.get("id")));
   revalidatePath("/admin");
 }
+
+export async function markRefundDone(formData: FormData) {
+  const { supabase, isAdmin } = await getSession();
+  if (!isAdmin) return;
+  await supabase.rpc("admin_refund_done", { p_id: String(formData.get("id")), p_note: String(formData.get("note") ?? "").slice(0, 200) });
+  revalidatePath("/admin");
+}
+
+export async function markPayoutPaid(formData: FormData) {
+  const { supabase, isAdmin } = await getSession();
+  if (!isAdmin) return;
+  await supabase.rpc("admin_payout_paid", { p_id: String(formData.get("id")), p_note: String(formData.get("note") ?? "").slice(0, 200) });
+  revalidatePath("/admin");
+}

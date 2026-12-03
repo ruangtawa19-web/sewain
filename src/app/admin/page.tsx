@@ -3,7 +3,9 @@ import { getT } from "@/lib/lang";
 import { isConfigured } from "@/lib/supabase/env";
 import { getSession } from "@/lib/supabase/server";
 import { SetupNotice } from "@/components/SetupNotice";
+import Link from "next/link";
 import { reviewKtp } from "./actions";
+import { Finance } from "./Finance";
 
 type Row = {
   id: string;
@@ -16,12 +18,27 @@ type Row = {
   created_at: string;
 };
 
-export default async function AdminPage() {
+export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
   const { lang, t } = await getT();
   if (!isConfigured) return <SetupNotice t={t} />;
   const { supabase, user, isAdmin } = await getSession();
   if (!user) redirect("/masuk?next=/admin");
   if (!isAdmin) return <p className="container-x py-10 text-mute">{t.not_admin}</p>;
+  const tab = (await searchParams).tab === "keuangan" ? "keuangan" : "ktp";
+  const tabCls = (on: boolean) => `rounded-xl px-4 py-2 text-sm font-bold ${on ? "bg-brand text-white" : "bg-soft text-mute"}`;
+  const tabs = (
+    <div className="flex gap-2 mb-5">
+      <Link href="/admin" className={tabCls(tab === "ktp")}>{t.admin_tab_ktp}</Link>
+      <Link href="/admin?tab=keuangan" className={tabCls(tab === "keuangan")}>{t.admin_tab_fin}</Link>
+    </div>
+  );
+  if (tab === "keuangan")
+    return (
+      <div className="container-x py-6">
+        {tabs}
+        <Finance supabase={supabase} t={t} lang={lang} />
+      </div>
+    );
 
   const [{ data: pending }, { data: done }] = await Promise.all([
     supabase.from("ktp_verifications").select("*").eq("status", "pending").order("created_at").limit(50),
@@ -42,6 +59,7 @@ export default async function AdminPage() {
 
   return (
     <div className="container-x py-6">
+      {tabs}
       <h1 className="text-2xl font-extrabold tracking-tight mb-4">{t.admin_h}</h1>
       <h2 className="font-bold text-lg mb-3">{t.admin_pending} ({rows.length})</h2>
       {rows.length === 0 && <p className="text-mute mb-6">{t.admin_empty}</p>}

@@ -22,6 +22,12 @@ export async function Header() {
         </Link>
         {user ? (
           <>
+            <Link href="/pesanan" className="hidden md:inline text-sm font-semibold">
+              {t.nav_bookings}
+            </Link>
+            <Link href="/chat" className="hidden md:inline text-sm font-semibold">
+              {t.nav_chat}
+            </Link>
             <Link href="/barang-saya" className="hidden md:inline text-sm font-semibold">
               {t.nav_myitems}
             </Link>
@@ -47,6 +53,8 @@ export async function Header() {
             </summary>
             <div className="absolute right-0 mt-2 w-52 rounded-xl border border-line bg-white shadow-lg p-2 z-20 text-sm font-semibold">
               <Link href="/akun" className="block rounded-lg px-3 py-2 hover:bg-soft">{t.nav_account}</Link>
+              <Link href="/pesanan" className="block rounded-lg px-3 py-2 hover:bg-soft">{t.nav_bookings}</Link>
+              <Link href="/chat" className="block rounded-lg px-3 py-2 hover:bg-soft">{t.nav_chat}</Link>
               <Link href="/barang-saya" className="block rounded-lg px-3 py-2 hover:bg-soft">{t.nav_myitems}</Link>
               <Link href="/cari" className="block rounded-lg px-3 py-2 hover:bg-soft">{t.nav_search}</Link>
               {session?.isAdmin && (
