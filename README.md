@@ -88,6 +88,7 @@ Login email sudah cukup untuk mulai. Untuk Google:
 1. [Google Cloud Console](https://console.cloud.google.com/) → **APIs & Services → Credentials → Create credentials → OAuth client ID** → tipe **Web application**.
 2. Di **Authorized redirect URIs**, tempel *Callback URL* dari Supabase (**Authentication → Sign In / Providers → Google**), bentuknya `https://abcd1234.supabase.co/auth/v1/callback`.
 3. Salin **Client ID** dan **Client Secret** ke halaman Google di Supabase, aktifkan, **Save**.
+4. Di Vercel tambahkan Environment Variable `NEXT_PUBLIC_ENABLE_GOOGLE` = `true`, lalu **Redeploy**. Tombol "Lanjut dengan Google" baru muncul setelah ini.
 
 ---
 
