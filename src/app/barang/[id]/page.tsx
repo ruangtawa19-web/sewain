@@ -51,7 +51,7 @@ export default async function ItemPage({ params }: PageProps<"/barang/[id]">) {
 
   const urls = [...(item.photos ?? [])].sort((a, b) => a.position - b.position).map((p) => photoUrl(p.path));
   const fmtDate = (d: string) => new Date(d + "T00:00:00").toLocaleDateString(lang === "en" ? "en-GB" : "id-ID", { day: "numeric", month: "short", year: "numeric" });
-  const ownerName = owner?.full_name || "SewaIn user";
+  const ownerName = owner?.full_name || t.owner_fallback;
   const initials = ownerName.split(/\s+/).map((w: string) => w[0]).join("").slice(0, 2).toUpperCase();
 
   return (

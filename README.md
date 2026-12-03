@@ -11,7 +11,7 @@ Marketplace sewa barang P2P (kamera, alat camping, konsol game, drone) untuk Jak
 | Beranda (hero, kategori, barang terbaru) | `/` |
 | Cari & filter (kata kunci, kota, kategori, harga min/maks) | `/cari` |
 | Detail barang (harga/hari + deposit berdampingan, rincian biaya) | `/barang/[id]` |
-| Masuk / daftar dengan email atau Google | `/masuk` |
+| Masuk / daftar dengan email atau Google, lupa kata sandi | `/masuk`, `/reset-password` |
 | Profil + upload KTP (disimpan **privat**) | `/akun` |
 | Barang saya (aktif/nonaktif, hapus) | `/barang-saya` |
 | Upload barang + foto + perkiraan pendapatan (harga − 10%) | `/barang-saya/baru` |

@@ -22,6 +22,7 @@ export default async function SearchPage({ searchParams }: PageProps<"/cari">) {
   const kategori = str(sp.kategori);
   const min = num(str(sp.min));
   const max = num(str(sp.max));
+  const urut = ["murah", "mahal"].includes(str(sp.urut)) ? str(sp.urut) : "baru";
 
   const supabase = await createClient();
   const { cities, categories } = await getRefs(supabase);
@@ -34,7 +35,14 @@ export default async function SearchPage({ searchParams }: PageProps<"/cari">) {
   if (cat) query = query.eq("category_id", cat.id);
   if (min) query = query.gte("price_per_day", min);
   if (max) query = query.lte("price_per_day", max);
-  const { data, error } = await query.order("created_at", { ascending: false }).limit(60);
+  query =
+    urut === "murah"
+      ? query.order("price_per_day", { ascending: true })
+      : urut === "mahal"
+        ? query.order("price_per_day", { ascending: false })
+        : query.order("created_at", { ascending: false });
+  const { data, error } = await query.limit(60);
+  const filtered = Boolean(q || city || cat || min || max);
   const items = (data ?? []) as unknown as ItemCardData[];
 
   return (
@@ -71,13 +79,21 @@ export default async function SearchPage({ searchParams }: PageProps<"/cari">) {
           <span className="label">{t.price_max}</span>
           <input name="max" inputMode="numeric" defaultValue={max ?? ""} placeholder="500000" className="input" />
         </label>
-        <div className="col-span-2 md:col-span-6 flex gap-2">
+        <label className="col-span-2 md:col-span-2">
+          <span className="label">{t.sort}</span>
+          <select name="urut" defaultValue={urut} className="input">
+            <option value="baru">{t.sort_new}</option>
+            <option value="murah">{t.sort_cheap}</option>
+            <option value="mahal">{t.sort_exp}</option>
+          </select>
+        </label>
+        <div className="col-span-2 md:col-span-4 flex gap-2 self-end">
           <button className="btn-orange">{t.apply}</button>
           <Link href="/cari" className="btn-ghost">{t.reset}</Link>
         </div>
       </form>
 
-      {error ? <p className="text-red-700">{t.error}: {error.message}</p> : null}
+      {error ? <p className="text-red-700">{t.err_generic}</p> : null}
       <p className="text-mute text-sm mb-3">{t.results(items.length)}</p>
       {items.length ? (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
@@ -86,7 +102,20 @@ export default async function SearchPage({ searchParams }: PageProps<"/cari">) {
           ))}
         </div>
       ) : (
-        <p className="text-mute">{t.no_results}</p>
+        <div className="rounded-2xl bg-soft p-6 text-center">
+          <h2 className="font-bold text-lg mb-1">{t.no_results_h}</h2>
+          <p className="text-mute text-sm mb-4">{t.no_results_tip}</p>
+          <div className="flex flex-wrap justify-center gap-2">
+            {filtered && <Link href="/cari" className="btn-orange">{t.see_all}</Link>}
+            {categories
+              .filter((c) => c.id !== cat?.id)
+              .map((c) => (
+                <Link key={c.id} href={`/cari?kategori=${c.slug}`} className="btn-ghost bg-white">
+                  {catName(c, lang)}
+                </Link>
+              ))}
+          </div>
+        </div>
       )}
     </div>
   );

@@ -64,14 +64,21 @@ export default async function AdminPage() {
                 {t.full_name}: {who.get(r.user_id)?.full_name || "—"} · {t.phone}: {who.get(r.user_id)?.phone || "—"}
               </p>
               <p className="text-xs text-mute mb-3">{t.submitted}: {fmt(r.created_at)}</p>
-              <form action={reviewKtp} className="grid gap-2">
-                <input type="hidden" name="id" value={r.id} />
-                <input name="note" placeholder={t.reject_reason} className="input" />
-                <div className="flex gap-2">
-                  <button name="decision" value="approved" className="btn-blue flex-1">✓ {t.approve}</button>
-                  <button name="decision" value="rejected" className="btn-ghost flex-1 text-red-700">✕ {t.reject}</button>
-                </div>
-              </form>
+              <div className="grid gap-2">
+                <form action={reviewKtp}>
+                  <input type="hidden" name="id" value={r.id} />
+                  <button name="decision" value="approved" className="btn-blue w-full h-11">✓ {t.approve}</button>
+                </form>
+                <details className="rounded-xl border border-line p-2">
+                  <summary className="cursor-pointer text-sm font-bold text-red-700 px-1 py-1">✕ {t.reject}</summary>
+                  <form action={reviewKtp} className="grid gap-2 mt-2">
+                    <input type="hidden" name="id" value={r.id} />
+                    <input type="hidden" name="decision" value="rejected" />
+                    <input name="note" required minLength={5} placeholder={t.reject_reason_req} className="input" />
+                    <button className="btn-ghost text-red-700">{t.reject_confirm}</button>
+                  </form>
+                </details>
+              </div>
             </div>
           </div>
         ))}

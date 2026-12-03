@@ -1,5 +1,5 @@
-// Perkecil foto dari HP sebelum diunggah (maks. 1600px, JPEG) supaya cepat & di bawah 5 MB.
-export async function shrinkImage(file: File, max = 1600, quality = 0.85): Promise<Blob> {
+// Perkecil foto dari HP sebelum diunggah (maks. 1280px, JPEG) supaya cepat & di bawah 5 MB.
+export async function shrinkImage(file: File, max = 1280, quality = 0.8): Promise<Blob> {
   try {
     const bmp = await createImageBitmap(file);
     const scale = Math.min(1, max / Math.max(bmp.width, bmp.height));

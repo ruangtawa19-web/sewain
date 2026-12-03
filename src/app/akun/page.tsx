@@ -63,13 +63,18 @@ export default async function AccountPage({ searchParams }: PageProps<"/akun">) 
       <section className="card" id="ktp">
         <h2 className="text-xl font-extrabold tracking-tight mb-2">{t.ktp_h}</h2>
         <p className="text-sm">
-          {t.ktp_status}: <span className={`inline-block rounded-md px-2 py-0.5 text-xs font-bold ${badge[status]}`}>{label[status]}</span>
+          {t.ktp_status}: <span className={`inline-block rounded-md px-2 py-0.5 text-xs font-bold ${badge[status]}`}>{label[status]}{status === "pending" ? (lang === "en" ? " · max 1×24h" : " · maks. 1×24 jam") : ""}</span>
         </p>
         <p className="text-mute text-sm mt-2">{t.ktp_why}</p>
         {status === "rejected" && lastKtp?.admin_note && (
           <p className="text-sm mt-2 bg-red-50 text-red-700 rounded-lg px-3 py-2">{t.ktp_note}: {lastKtp.admin_note}</p>
         )}
-        {status === "pending" && <p className="text-sm mt-3 text-[#7a3305]">{t.ktp_sent}</p>}
+        {status === "pending" && (
+          <div className="text-sm mt-3 rounded-lg bg-peach text-[#7a3305] px-3 py-2">
+            <b className="block">{t.ktp_sent}</b>
+            {t.ktp_pending_note}
+          </div>
+        )}
         {(status === "none" || status === "rejected") && (
           <KtpForm lang={lang} userId={user.id} defaultName={profile?.full_name ?? ""} resend={status === "rejected"} />
         )}

@@ -3,7 +3,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { shrinkImage } from "@/lib/image";
-import { catName, dict, PLATFORM_FEE, rp, type Category, type City, type Lang } from "@/lib/dict";
+import { catName, dict, friendlyError, PLATFORM_FEE, rp, type Category, type City, type Lang } from "@/lib/dict";
+import { FilePick } from "@/components/FilePick";
 
 const toInt = (s: string) => parseInt(s.replace(/\D/g, ""), 10) || 0;
 
@@ -11,13 +12,24 @@ export function NewItemForm({ lang, userId, cities, categories, defaultCity }: {
   const t = dict[lang];
   const router = useRouter();
   const [price, setPrice] = useState("");
-  const [files, setFiles] = useState<File[]>([]);
-  const [previews, setPreviews] = useState<string[]>([]);
-  const pickFiles = (list: File[]) => {
-    previews.forEach((u) => URL.revokeObjectURL(u));
-    setFiles(list);
-    setPreviews(list.map((f) => URL.createObjectURL(f)));
-  };
+  // Foto pertama di daftar = sampul.
+  const [photos, setPhotos] = useState<{ file: File; url: string }[]>([]);
+  const [progress, setProgress] = useState<string | null>(null);
+  const addFiles = (list: File[]) =>
+    setPhotos((cur) => [...cur, ...list.map((file) => ({ file, url: URL.createObjectURL(file) }))].slice(0, 6));
+  const move = (i: number, to: number) =>
+    setPhotos((cur) => {
+      if (to < 0 || to >= cur.length) return cur;
+      const next = [...cur];
+      const [x] = next.splice(i, 1);
+      next.splice(to, 0, x);
+      return next;
+    });
+  const removeAt = (i: number) =>
+    setPhotos((cur) => {
+      URL.revokeObjectURL(cur[i].url);
+      return cur.filter((_, k) => k !== i);
+    });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
@@ -26,19 +38,25 @@ export function NewItemForm({ lang, userId, cities, categories, defaultCity }: {
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!files.length) return setErr(t.required_photo);
+    if (!photos.length) return setErr(t.required_photo);
     const f = new FormData(e.currentTarget);
     setBusy(true);
     setErr(null);
     const supabase = createClient();
     try {
-      const paths: string[] = [];
-      for (const file of files) {
-        const path = `${userId}/${crypto.randomUUID()}.jpg`;
-        const { error } = await supabase.storage.from("item-photos").upload(path, await shrinkImage(file), { contentType: "image/jpeg" });
-        if (error) throw error;
-        paths.push(path);
-      }
+      // Foto diperkecil dulu di HP, lalu diunggah bersamaan supaya cepat.
+      let done = 0;
+      setProgress(t.uploading_n(0, photos.length));
+      const paths = await Promise.all(
+        photos.map(async ({ file }) => {
+          const path = `${userId}/${crypto.randomUUID()}.jpg`;
+          const { error } = await supabase.storage.from("item-photos").upload(path, await shrinkImage(file), { contentType: "image/jpeg" });
+          if (error) throw error;
+          done += 1;
+          setProgress(t.uploading_n(done, photos.length));
+          return path;
+        })
+      );
       const { data: item, error } = await supabase
         .from("items")
         .insert({
@@ -61,7 +79,8 @@ export function NewItemForm({ lang, userId, cities, categories, defaultCity }: {
       router.push(`/barang/${item.id}`);
       router.refresh();
     } catch (e) {
-      setErr(e instanceof Error ? e.message : String(e));
+      setErr(friendlyError(t, e));
+      setProgress(null);
       setBusy(false);
     }
   }
@@ -116,21 +135,34 @@ export function NewItemForm({ lang, userId, cities, categories, defaultCity }: {
             <input name="available_until" type="date" className="input" aria-label={t.avail_until} />
           </div>
         </fieldset>
-        <label>
+        <div>
           <span className="label">{t.photos}</span>
-          <input type="file" accept="image/*" multiple className="input" onChange={(e) => pickFiles(Array.from(e.target.files ?? []).slice(0, 6))} />
-          <small className="text-mute text-xs">{t.photos_hint}</small>
-        </label>
-        {previews.length > 0 && (
-          <div className="grid grid-cols-3 gap-2">
-            {previews.map((u, i) => (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img key={u} src={u} alt="" className={`aspect-[4/3] w-full object-cover rounded-lg border-2 ${i === 0 ? "border-brand" : "border-transparent"}`} />
+          {photos.length < 6 && <FilePick lang={lang} multiple onFiles={addFiles} />}
+          <small className="text-mute text-xs">{t.photos_order_hint}</small>
+        </div>
+        {photos.length > 0 && (
+          <ul className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            {photos.map((ph, i) => (
+              <li key={ph.url} className={`rounded-xl overflow-hidden border-2 ${i === 0 ? "border-orange" : "border-line"}`}>
+                <div className="relative">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={ph.url} alt="" className="aspect-[4/3] w-full object-cover" />
+                  {i === 0 && <span className="absolute left-1.5 top-1.5 rounded-md bg-orange text-white text-xs font-bold px-2 py-0.5">{t.cover}</span>}
+                </div>
+                <div className="flex items-center gap-1 p-1.5 bg-white">
+                  <button type="button" aria-label={t.move_left} disabled={i === 0} onClick={() => move(i, i - 1)} className="w-9 h-9 rounded-lg border border-line font-bold text-brand disabled:opacity-30 cursor-pointer">◀</button>
+                  <button type="button" aria-label={t.move_right} disabled={i === photos.length - 1} onClick={() => move(i, i + 1)} className="w-9 h-9 rounded-lg border border-line font-bold text-brand disabled:opacity-30 cursor-pointer">▶</button>
+                  {i !== 0 && (
+                    <button type="button" onClick={() => move(i, 0)} className="flex-1 h-9 rounded-lg text-xs font-bold text-brand hover:bg-sky cursor-pointer">{t.make_cover}</button>
+                  )}
+                  <button type="button" aria-label={t.remove} onClick={() => removeAt(i)} className="ml-auto w-9 h-9 rounded-lg text-red-700 hover:bg-red-50 cursor-pointer">✕</button>
+                </div>
+              </li>
             ))}
-          </div>
+          </ul>
         )}
         {err && <p className="text-sm bg-red-50 text-red-700 rounded-lg px-3 py-2">{err}</p>}
-        <button disabled={busy} className="btn-orange h-12">{busy ? t.uploading : t.publish}</button>
+        <button disabled={busy} className="btn-orange h-12">{busy ? progress ?? t.uploading : t.publish}</button>
       </div>
 
       <aside className="card md:sticky md:top-3">

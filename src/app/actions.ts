@@ -15,3 +15,9 @@ export async function setLang(lang: "id" | "en") {
   (await cookies()).set("lang", lang === "en" ? "en" : "id", { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
   revalidatePath("/", "layout");
 }
+
+export async function dismissKtpBanner() {
+  const { cookies } = await import("next/headers");
+  (await cookies()).set("ktp_ok_seen", "1", { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
+  revalidatePath("/", "layout");
+}

@@ -154,13 +154,58 @@ const id = {
   admin_empty: "Tidak ada KTP yang menunggu.",
   approve: "Setujui",
   reject: "Tolak",
-  reject_reason: "Alasan ditolak (opsional)",
+  reject_reason: "Alasan ditolak",
   submitted: "Dikirim",
   not_admin: "Halaman ini hanya untuk admin.",
 
   setup_h: "Hubungkan Supabase dulu",
   setup_p: "Isi NEXT_PUBLIC_SUPABASE_URL dan NEXT_PUBLIC_SUPABASE_ANON_KEY di Vercel > Settings > Environment Variables, lalu Redeploy.",
   error: "Terjadi kesalahan",
+  ktp_pending_note: "Biasanya ditinjau maks. 1×24 jam. Hasilnya akan muncul di sini dan di bagian atas website, termasuk alasannya kalau ditolak.",
+  ktp_banner_ok: "KTP kamu sudah disetujui! Sekarang kamu bisa menyewakan barang.",
+  ktp_banner_rej: "KTP kamu ditolak.",
+  ktp_banner_pending: "KTP kamu sedang ditinjau (maks. 1×24 jam).",
+  ktp_fix: "Kirim ulang KTP",
+  reason: "Alasan",
+  dismiss: "Tutup",
+  reject_reason_req: "Alasan ditolak (wajib, akan dilihat pengguna)",
+  reject_confirm: "Tolak dengan alasan ini",
+  forgot: "Lupa kata sandi?",
+  forgot_h: "Reset kata sandi",
+  forgot_p: "Masukkan emailmu. Kami kirim link untuk membuat kata sandi baru.",
+  send_reset: "Kirim link reset",
+  reset_sent: "Link reset sudah dikirim. Cek email kamu (juga folder Spam).",
+  reset_h: "Buat kata sandi baru",
+  new_password: "Kata sandi baru (min. 6 karakter)",
+  reset_btn: "Simpan kata sandi",
+  reset_expired: "Link reset sudah tidak berlaku. Minta link baru dari halaman Masuk.",
+  back_login: "Kembali ke halaman Masuk",
+  sort: "Urutkan",
+  sort_new: "Terbaru",
+  sort_cheap: "Termurah",
+  sort_exp: "Termahal",
+  no_results_h: "Tidak ada barang yang cocok",
+  no_results_tip: "Coba hapus beberapa filter, ganti kota, atau pakai kata yang lebih umum (misal \"kamera\" saja).",
+  see_all: "Lihat semua barang",
+  choose_file: "Pilih foto",
+  no_file: "Belum ada foto dipilih",
+  files_chosen: (n: number) => `${n} foto dipilih`,
+  cover: "Sampul",
+  make_cover: "Jadikan sampul",
+  move_left: "Geser ke kiri",
+  move_right: "Geser ke kanan",
+  remove: "Hapus",
+  photos_order_hint: "Foto bertanda Sampul tampil pertama. Pakai tombol ◀ ▶ untuk mengatur urutan.",
+  uploading_n: (i: number, n: number) => `Mengunggah foto ${i} dari ${n}…`,
+  owner_fallback: "Pengguna SewaIn",
+  err_invalid_login: "Email atau kata sandi salah.",
+  err_not_confirmed: "Email belum dikonfirmasi. Klik link di email konfirmasi dulu.",
+  err_registered: "Email ini sudah terdaftar. Silakan masuk atau reset kata sandi.",
+  err_weak_password: "Kata sandi minimal 6 karakter.",
+  err_rate_limit: "Terlalu banyak percobaan. Tunggu beberapa menit lalu coba lagi.",
+  err_file_big: "Ukuran foto terlalu besar. Coba foto lain.",
+  err_generic: "Terjadi kesalahan. Coba lagi sebentar lagi.",
+  err_network: "Koneksi bermasalah. Periksa internet lalu coba lagi.",
 };
 
 export type Dict = typeof id;
@@ -318,13 +363,58 @@ const en: Dict = {
   admin_empty: "No KTP waiting for review.",
   approve: "Approve",
   reject: "Reject",
-  reject_reason: "Reason for rejection (optional)",
+  reject_reason: "Reason for rejection",
   submitted: "Submitted",
   not_admin: "This page is for admins only.",
 
   setup_h: "Connect Supabase first",
   setup_p: "Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY in Vercel > Settings > Environment Variables, then Redeploy.",
   error: "Something went wrong",
+  ktp_pending_note: "Usually reviewed within 1×24 hours. The result will show here and at the top of the site, including the reason if rejected.",
+  ktp_banner_ok: "Your KTP has been approved! You can now list items.",
+  ktp_banner_rej: "Your KTP was rejected.",
+  ktp_banner_pending: "Your KTP is under review (max 1×24 hours).",
+  ktp_fix: "Submit KTP again",
+  reason: "Reason",
+  dismiss: "Close",
+  reject_reason_req: "Reason for rejection (required, shown to the user)",
+  reject_confirm: "Reject with this reason",
+  forgot: "Forgot password?",
+  forgot_h: "Reset password",
+  forgot_p: "Enter your email. We will send you a link to create a new password.",
+  send_reset: "Send reset link",
+  reset_sent: "Reset link sent. Check your email (and the Spam folder).",
+  reset_h: "Create a new password",
+  new_password: "New password (min. 6 characters)",
+  reset_btn: "Save password",
+  reset_expired: "This reset link has expired. Request a new one from the Log in page.",
+  back_login: "Back to Log in",
+  sort: "Sort by",
+  sort_new: "Newest",
+  sort_cheap: "Cheapest",
+  sort_exp: "Most expensive",
+  no_results_h: "No matching items",
+  no_results_tip: "Try removing some filters, changing the city, or using a broader word (e.g. just \"camera\").",
+  see_all: "See all items",
+  choose_file: "Choose photos",
+  no_file: "No photo selected",
+  files_chosen: (n: number) => `${n} photo${n === 1 ? "" : "s"} selected`,
+  cover: "Cover",
+  make_cover: "Make cover",
+  move_left: "Move left",
+  move_right: "Move right",
+  remove: "Remove",
+  photos_order_hint: "The photo marked Cover shows first. Use ◀ ▶ to change the order.",
+  uploading_n: (i: number, n: number) => `Uploading photo ${i} of ${n}…`,
+  owner_fallback: "SewaIn user",
+  err_invalid_login: "Wrong email or password.",
+  err_not_confirmed: "Email not confirmed yet. Click the link in the confirmation email first.",
+  err_registered: "This email is already registered. Log in or reset your password.",
+  err_weak_password: "Password must be at least 6 characters.",
+  err_rate_limit: "Too many attempts. Wait a few minutes and try again.",
+  err_file_big: "This photo is too large. Try another one.",
+  err_generic: "Something went wrong. Please try again shortly.",
+  err_network: "Connection problem. Check your internet and try again.",
 };
 
 export const dict: Record<Lang, Dict> = { id, en };
@@ -336,3 +426,16 @@ export const PLATFORM_FEE = 0.1;
 export type City = { id: number; slug: string; name: string };
 export type Category = { id: number; slug: string; name_id: string; name_en: string; icon: string };
 export const catName = (c: Pick<Category, "name_id" | "name_en">, lang: Lang) => (lang === "en" ? c.name_en : c.name_id);
+
+/** Ubah pesan error teknis (bahasa Inggris) dari Supabase jadi kalimat yang ramah. */
+export function friendlyError(t: Dict, e: unknown): string {
+  const m = (e instanceof Error ? e.message : typeof e === "object" && e && "message" in e ? String((e as { message: unknown }).message) : String(e)).toLowerCase();
+  if (m.includes("invalid login")) return t.err_invalid_login;
+  if (m.includes("not confirmed")) return t.err_not_confirmed;
+  if (m.includes("already registered") || m.includes("already been registered")) return t.err_registered;
+  if (m.includes("password should") || m.includes("weak")) return t.err_weak_password;
+  if (m.includes("rate limit") || m.includes("too many") || m.includes("security purposes")) return t.err_rate_limit;
+  if (m.includes("too large") || m.includes("payload") || m.includes("maximum allowed size")) return t.err_file_big;
+  if (m.includes("fetch") || m.includes("network")) return t.err_network;
+  return t.err_generic;
+}
