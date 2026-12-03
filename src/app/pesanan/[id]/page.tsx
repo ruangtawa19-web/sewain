@@ -7,7 +7,7 @@ import { getSession } from "@/lib/supabase/server";
 import { SetupNotice } from "@/components/SetupNotice";
 import { STATUS_STYLE, bookingError, cancelRefund, fmtDateTime, fmtDay, nowMs, waLink, type Booking } from "@/lib/booking";
 import { paymentsReady, syncBookingPayment } from "@/lib/payments";
-import { MIDTRANS_PROD } from "@/lib/midtrans";
+import { XENDIT_LIVE } from "@/lib/xendit";
 import { cancelBooking, checkPayment, completeBooking, payBooking } from "./actions";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -28,7 +28,7 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
 
   let { data } = await supabase.from("bookings").select(SELECT).eq("id", id).maybeSingle();
   if (!data) notFound();
-  // Kalau masih menunggu bayar, tanya Midtrans langsung (cadangan kalau webhook terlambat).
+  // Kalau masih menunggu bayar, tanya Xendit langsung (cadangan kalau webhook terlambat).
   if (data.status === "pending_payment" && paymentsReady) {
     const r = await syncBookingPayment(data.code);
     if (r && r !== "ignored" && r !== "not_found") ({ data } = await supabase.from("bookings").select(SELECT).eq("id", id).maybeSingle());
@@ -95,7 +95,7 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
               <button className="btn-ghost w-full">{t.check_status}</button>
             </form>
           )}
-          {!MIDTRANS_PROD && <p className="text-xs text-mute mt-2 text-center">{t.sandbox_note}</p>}
+          {!XENDIT_LIVE && <p className="text-xs text-mute mt-2 text-center">{t.sandbox_note}</p>}
         </div>
       )}
       {status === "paid" && (

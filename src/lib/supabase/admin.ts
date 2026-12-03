@@ -2,7 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_URL } from "./env";
 
 // Kunci rahasia Supabase (secret / service_role). HANYA dipakai di server,
-// misalnya untuk webhook Midtrans. Jangan pernah diberi awalan NEXT_PUBLIC_.
+// misalnya untuk webhook Xendit. Jangan pernah diberi awalan NEXT_PUBLIC_.
 const SECRET_KEY = process.env.SUPABASE_SECRET_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
 
 export const hasSecretKey = Boolean(SECRET_KEY);
