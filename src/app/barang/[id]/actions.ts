@@ -6,7 +6,7 @@ import { bookingError } from "@/lib/booking";
 import { getOrigin } from "@/lib/origin";
 import { SNAP_POPUP, paymentsReady, startPayment } from "@/lib/payments";
 
-export type BookState = { error?: string; pay?: { bookingId: string; token: string; url: string } };
+export type BookState = { error?: string; pay?: { bookingId: string; token: string; url: string; prod: boolean } };
 
 export async function createBooking(_prev: BookState, formData: FormData): Promise<BookState> {
   const { t } = await getT();
@@ -25,7 +25,7 @@ export async function createBooking(_prev: BookState, formData: FormData): Promi
   const booking = data as { id: string };
 
   if (!paymentsReady) redirect(`/pesanan/${booking.id}?e=pay_not_ready`);
-  let pay: { url: string; token: string } | null = null;
+  let pay: { url: string; token: string; prod: boolean } | null = null;
   try {
     pay = await startPayment(
       booking.id,

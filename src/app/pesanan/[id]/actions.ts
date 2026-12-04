@@ -10,7 +10,7 @@ function back(id: string, e?: string): never {
 }
 const codeOf = (msg?: string) => msg?.match(/[a-z_]+/)?.[0] ?? "generic";
 
-export type PayState = { error?: string; pay?: { token: string; url: string } };
+export type PayState = { error?: string; pay?: { token: string; url: string; prod: boolean } };
 
 export async function payBooking(_prev: PayState, formData: FormData): Promise<PayState> {
   const id = String(formData.get("id") ?? "");
@@ -19,7 +19,7 @@ export async function payBooking(_prev: PayState, formData: FormData): Promise<P
   const { data: b } = await supabase.from("bookings").select("id, renter_id, status").eq("id", id).maybeSingle();
   if (!b || b.renter_id !== user.id) back(id);
   if (!paymentsReady) back(id, "pay_not_ready");
-  let pay: { url: string; token: string } | null = null;
+  let pay: { url: string; token: string; prod: boolean } | null = null;
   try {
     pay = await startPayment(id, { name: profile?.full_name || user.email || "Penyewa", email: user.email, phone: profile?.phone }, await getOrigin());
   } catch {

@@ -38,7 +38,7 @@ export function BookingBox({ lang, itemId, price, deposit, available, availFrom,
   // Pesanan dibuat: buka popup bayar Midtrans di halaman ini, lalu ke detail pesanan.
   useEffect(() => {
     const pay = state.pay;
-    if (pay) openSnap(pay.token, pay.url, () => router.push(`/pesanan/${pay.bookingId}`));
+    if (pay) openSnap(pay.token, pay.url, pay.prod, () => router.push(`/pesanan/${pay.bookingId}`));
   }, [state, router]);
   const [month, setMonth] = useState(() => (availFrom && availFrom > today ? availFrom : today).slice(0, 7));
   const [start, setStart] = useState<string | null>(null);

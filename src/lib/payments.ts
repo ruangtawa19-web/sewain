@@ -1,5 +1,5 @@
 import { createAdminClient, hasSecretKey } from "./supabase/admin";
-import { createSnap, getStatus, hasMidtrans, normalizeStatus, refund, type MidtransStatus } from "./midtrans";
+import { MIDTRANS_PROD, createSnap, getStatus, hasMidtrans, normalizeStatus, refund, type MidtransStatus } from "./midtrans";
 
 export const paymentsReady = hasMidtrans && hasSecretKey;
 
@@ -50,10 +50,10 @@ export async function startPayment(bookingId: string, renter: { name: string; em
     .single();
   if (error || !b) throw error ?? new Error("booking not found");
   if (b.status !== "pending_payment" || new Date(b.expires_at).getTime() < Date.now()) return null;
-  if (b.snap_url && b.snap_token) return { url: b.snap_url as string, token: b.snap_token as string };
+  if (b.snap_url && b.snap_token) return { url: b.snap_url as string, token: b.snap_token as string, prod: MIDTRANS_PROD };
   const snap = await createSnap(b, renter, `${origin}/pesanan/${b.id}`);
   await admin.from("bookings").update({ snap_token: snap.token, snap_url: snap.redirect_url }).eq("id", b.id);
-  return { url: snap.redirect_url, token: snap.token };
+  return { url: snap.redirect_url, token: snap.token, prod: MIDTRANS_PROD };
 }
 
 /** Coba refund otomatis lewat Midtrans. Kalau gagal, tetap di daftar refund manual admin. */

@@ -8,7 +8,7 @@ export function PayButton({ id, label, busy }: { id: string; label: string; busy
   const router = useRouter();
   const [state, action, pending] = useActionState<PayState, FormData>(payBooking, {});
   useEffect(() => {
-    if (state.pay) openSnap(state.pay.token, state.pay.url, () => router.refresh());
+    if (state.pay) openSnap(state.pay.token, state.pay.url, state.pay.prod, () => router.refresh());
   }, [state, router]);
   return (
     <form action={action}>
