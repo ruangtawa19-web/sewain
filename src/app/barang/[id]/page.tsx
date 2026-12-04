@@ -130,7 +130,7 @@ export default async function ItemPage({ params }: PageProps<"/barang/[id]">) {
           available={item.is_available}
           availFrom={item.available_from}
           availUntil={item.available_until}
-          busy={(busy ?? []) as { start_date: string; end_date: string }[]}
+          busy={(busy ?? []) as { start_date: string; end_date: string; free_at: string }[]}
           today={jakartaToday()}
           access={access}
         />

@@ -17,7 +17,7 @@ type Props = {
   available: boolean;
   availFrom: string | null;
   availUntil: string | null;
-  busy: { start_date: string; end_date: string }[];
+  busy: { start_date: string; end_date: string; free_at: string }[];
   today: string;
   access: BookAccess;
 };
@@ -51,6 +51,21 @@ export function BookingBox({ lang, itemId, price, deposit, available, availFrom,
     for (const b of busy) for (let d = b.start_date; d <= b.end_date; d = addDays(d, 1)) s.add(d);
     return s;
   }, [busy]);
+
+  // Hari pengembalian penyewa sebelumnya: masih bisa dipesan, tapi baru mulai jam tertentu.
+  const freeAt = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const b of busy) {
+      if (!b.free_at) continue; // SQL 0003 belum dijalankan
+      const local = new Date(new Date(b.free_at).getTime() + 7 * 3600 * 1000).toISOString();
+      const day = local.slice(0, 10);
+      if (!busySet.has(day)) m.set(day, local.slice(11, 16));
+    }
+    return m;
+  }, [busy, busySet]);
+  const startFree = start ? freeAt.get(start) : undefined;
+  // Kalau jam yang dipilih masih terlalu pagi, otomatis pakai jam pertama yang tersedia.
+  const pickupTime = startFree && pickup < startFree ? (HOURS.find((h) => h >= startFree) ?? pickup) : pickup;
 
   const disabled = (d: string) =>
     d < today || (availFrom !== null && d < availFrom) || (availUntil !== null && d > availUntil) || busySet.has(d);
@@ -148,11 +163,14 @@ export function BookingBox({ lang, itemId, price, deposit, available, availFrom,
             {msg ?? (start && last ? t.range_text(fmtShort(start, lang), fmtShort(last, lang), n) : !start ? t.pick_start : t.pick_end)}
           </p>
           {start && end === null && <p className="text-[12.5px] text-mute -mt-2 mb-3">{t.pick_end}</p>}
+          {startFree && <p className="text-[12.5px] text-[#7a3305] bg-peach rounded-lg px-2.5 py-1.5 -mt-1 mb-3">{t.free_from_note(startFree)}</p>}
 
           <label className="flex items-center justify-between mb-3 font-semibold text-sm gap-3">
             <span>{t.pickup_time}</span>
-            <select value={pickup} onChange={(e) => setPickup(e.target.value)} className="input w-auto py-2">
-              {HOURS.map((h) => <option key={h} value={h}>{h} WIB</option>)}
+            <select value={pickupTime} onChange={(e) => setPickup(e.target.value)} className="input w-auto py-2">
+              {HOURS.map((h) => (
+                <option key={h} value={h} disabled={Boolean(startFree && h < startFree)}>{h} WIB</option>
+              ))}
             </select>
           </label>
 
@@ -191,7 +209,7 @@ export function BookingBox({ lang, itemId, price, deposit, available, availFrom,
               <input type="hidden" name="item_id" value={itemId} />
               <input type="hidden" name="start" value={start ?? ""} />
               <input type="hidden" name="days" value={n} />
-              <input type="hidden" name="pickup" value={pickup} />
+              <input type="hidden" name="pickup" value={pickupTime} />
               <button disabled={!n || pending} className="btn-orange w-full h-12 text-[15px]">
                 {pending ? t.processing : t.book_btn}
               </button>

@@ -36,7 +36,7 @@ export type Booking = {
 const ERRORS = [
   "not_logged_in", "need_ktp", "need_phone", "item_unavailable", "own_item", "bad_days", "too_soon",
   "outside_window", "dates_taken", "pay_not_ready", "pay_failed", "cannot_cancel", "after_pickup",
-  "before_pickup", "cannot_complete",
+  "before_pickup", "cannot_complete", "too_many_pending",
 ] as const;
 
 /** Ubah kode error dari database (misal "dates_taken") jadi kalimat yang ramah. */
