@@ -7,7 +7,8 @@ import { firstPhoto, ITEM_CARD_SELECT, type ItemCardData } from "@/lib/data";
 import { rp } from "@/lib/dict";
 import { CatIcon, catBg } from "@/components/CatIcon";
 import { SetupNotice } from "@/components/SetupNotice";
-import { deleteItem, toggleItem } from "./actions";
+import { deleteItem, setGap, toggleItem } from "./actions";
+import { GAP_OPTIONS } from "@/lib/booking";
 
 export default async function MyItemsPage() {
   const { t } = await getT();
@@ -15,8 +16,8 @@ export default async function MyItemsPage() {
   const { supabase, user, profile } = await getSession();
   if (!user) redirect("/masuk?next=/barang-saya");
   const verified = profile?.ktp_status === "approved";
-  const { data } = await supabase.from("items").select(ITEM_CARD_SELECT).eq("owner_id", user.id).order("created_at", { ascending: false });
-  const items = (data ?? []) as unknown as ItemCardData[];
+  const { data } = await supabase.from("items").select(`${ITEM_CARD_SELECT}, gap_hours`).eq("owner_id", user.id).order("created_at", { ascending: false });
+  const items = (data ?? []) as unknown as (ItemCardData & { gap_hours?: number })[];
 
   return (
     <div className="container-x py-6">
@@ -58,6 +59,15 @@ export default async function MyItemsPage() {
                     <input type="hidden" name="id" value={it.id} />
                     <input type="hidden" name="next" value={String(!it.is_available)} />
                     <button className="btn-ghost">{it.is_available ? t.deactivate : t.activate}</button>
+                  </form>
+                  <form action={setGap} className="flex gap-1" title={t.gap_label}>
+                    <input type="hidden" name="id" value={it.id} />
+                    <select name="gap_hours" defaultValue={it.gap_hours ?? 2} aria-label={t.gap_label} className="input py-2 w-auto">
+                      {GAP_OPTIONS.map((h) => (
+                        <option key={h} value={h}>{t.gap_short(h)}</option>
+                      ))}
+                    </select>
+                    <button className="btn-ghost">{t.gap_save}</button>
                   </form>
                   <form action={deleteItem}>
                     <input type="hidden" name="id" value={it.id} />

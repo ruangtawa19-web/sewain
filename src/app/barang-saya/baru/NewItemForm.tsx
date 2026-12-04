@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { shrinkImage } from "@/lib/image";
 import { catName, dict, friendlyError, PLATFORM_FEE, rp, type Category, type City, type Lang } from "@/lib/dict";
+import { GAP_OPTIONS } from "@/lib/booking";
 import { FilePick } from "@/components/FilePick";
 
 const toInt = (s: string) => parseInt(s.replace(/\D/g, ""), 10) || 0;
@@ -68,6 +69,7 @@ export function NewItemForm({ lang, userId, cities, categories, defaultCity }: {
           area: String(f.get("area") ?? "").trim(),
           price_per_day: p,
           deposit: toInt(String(f.get("deposit") ?? "")),
+          gap_hours: Number(f.get("gap_hours") ?? 2),
           available_from: String(f.get("available_from") || "") || null,
           available_until: String(f.get("available_until") || "") || null,
         })
@@ -124,6 +126,15 @@ export function NewItemForm({ lang, userId, cities, categories, defaultCity }: {
             <input name="deposit" required inputMode="numeric" placeholder="1500000" className="input" />
           </label>
         </div>
+        <label>
+          <span className="label">{t.gap_label}</span>
+          <select name="gap_hours" defaultValue={2} className="input">
+            {GAP_OPTIONS.map((h) => (
+              <option key={h} value={h}>{t.gap_opt(h)}</option>
+            ))}
+          </select>
+          <span className="block text-xs text-mute mt-1">{t.gap_hint}</span>
+        </label>
         <label>
           <span className="label">{t.description}</span>
           <textarea name="description" rows={5} placeholder={t.description_ph} className="input" />

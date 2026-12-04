@@ -35,6 +35,15 @@ export type Booking = {
   problem_by: string | null;
   problem_note: string | null;
   completed_how: "owner" | "admin" | "auto" | null;
+  gap_hours: number;
+  return_time: string | null;
+  late_days: number;
+  late_fee: number;
+  late_fee_kept: number;
+  late_fee_debt: number;
+  late_fee_status: "none" | "held" | "disputed" | "released";
+  dispute_until: string | null;
+  debt_paid_at: string | null;
   created_at: string;
 };
 
@@ -44,7 +53,7 @@ export const AUTO_CONFIRM_HOURS = 48;
 const ERRORS = [
   "not_logged_in", "need_ktp", "need_phone", "item_unavailable", "own_item", "bad_days", "too_soon",
   "outside_window", "dates_taken", "pay_not_ready", "pay_failed", "cannot_cancel", "after_pickup",
-  "before_pickup", "cannot_complete", "too_many_pending", "cannot_report", "need_note",
+  "before_pickup", "cannot_complete", "too_many_pending", "cannot_report", "need_note", "late_fee_debt", "bad_return_time",
 ] as const;
 
 /** Ubah kode error dari database (misal "dates_taken") jadi kalimat yang ramah. */
@@ -94,3 +103,12 @@ export function cancelRefund(b: Pick<Booking, "rental_amount" | "deposit" | "pic
 
 /** Waktu sekarang (ms). Dipakai di Server Component yang memang dirender ulang setiap request. */
 export const nowMs = () => Date.now();
+
+/** Denda telat: 1,5 × harga harian × hari telat (telat sebentar = 1 hari). Sama dengan calc_late_fee di SQL. */
+export function lateFee(pricePerDay: number, dueAt: string, returnedMs: number) {
+  const days = Math.max(0, Math.ceil((returnedMs - new Date(dueAt).getTime()) / 86_400_000));
+  return { days, fee: Math.ceil(pricePerDay * 1.5 * days) };
+}
+
+/** Pilihan jeda cek barang (jam). */
+export const GAP_OPTIONS = [0, 1, 2, 3, 6, 12, 24, 48];

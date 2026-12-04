@@ -20,3 +20,11 @@ export async function deleteItem(formData: FormData) {
   if (!error && photos?.length) await supabase.storage.from("item-photos").remove(photos.map((p) => p.path));
   revalidatePath("/barang-saya");
 }
+
+export async function setGap(formData: FormData) {
+  const supabase = await createClient();
+  const h = Number(formData.get("gap_hours"));
+  if (!Number.isInteger(h) || h < 0 || h > 72) return;
+  await supabase.from("items").update({ gap_hours: h }).eq("id", String(formData.get("id")));
+  revalidatePath("/barang-saya");
+}

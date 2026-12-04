@@ -216,6 +216,7 @@ export function BookingBox({ lang, itemId, price, deposit, available, availFrom,
             </form>
           )}
           <p className="text-[12.5px] text-mute mt-2.5 text-center">{t.book_policy}</p>
+          <p className="text-[12.5px] text-mute mt-1 text-center">{t.late_policy}</p>
         </>
       )}
     </aside>

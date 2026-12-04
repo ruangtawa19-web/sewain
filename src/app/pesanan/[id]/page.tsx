@@ -5,7 +5,7 @@ import { rp } from "@/lib/dict";
 import { isConfigured } from "@/lib/supabase/env";
 import { getSession } from "@/lib/supabase/server";
 import { SetupNotice } from "@/components/SetupNotice";
-import { AUTO_CONFIRM_HOURS, STATUS_STYLE, bookingError, cancelRefund, fmtDateTime, fmtDay, nowMs, waLink, type Booking } from "@/lib/booking";
+import { AUTO_CONFIRM_HOURS, STATUS_STYLE, bookingError, cancelRefund, lateFee, fmtDateTime, fmtDay, nowMs, waLink, type Booking } from "@/lib/booking";
 import { paymentsReady, runAutoComplete, syncBookingPayment } from "@/lib/payments";
 import { MIDTRANS_PROD } from "@/lib/midtrans";
 import { cancelBooking, checkPayment, completeBooking, markReturned, reportProblem } from "./actions";
@@ -14,8 +14,8 @@ import { PayButton } from "./PayButton";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SELECT = "*";
 
-type Refund = { id: string; amount: number; kind: "cancel" | "owner_cancel" | "deposit" | "conflict"; status: "manual" | "done_auto" | "done_manual"; created_at: string };
-type Payout = { id: string; amount: number; status: "to_pay" | "paid" };
+type Refund = { id: string; amount: number; kind: "cancel" | "owner_cancel" | "deposit" | "conflict" | "late_fee"; status: "manual" | "done_auto" | "done_manual"; created_at: string };
+type Payout = { id: string; amount: number; status: "to_pay" | "paid"; kind: "rental" | "late_fee" };
 type Contact = { owner_name: string; owner_phone: string | null; renter_name: string; renter_phone: string | null };
 
 export default async function BookingPage({ params, searchParams }: PageProps<"/pesanan/[id]">) {
@@ -49,7 +49,7 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
 
   const [{ data: refunds }, { data: payouts }, { data: contacts }, { data: conv }] = await Promise.all([
     supabase.from("refunds").select("id, amount, kind, status, created_at").eq("booking_id", id).order("created_at"),
-    supabase.from("payouts").select("id, amount, status").eq("booking_id", id),
+    supabase.from("payouts").select("id, amount, status, kind").eq("booking_id", id),
     supabase.rpc("booking_contacts", { p_id: id }),
     supabase.from("conversations").select("id").eq("item_id", b.item_id).eq("renter_id", b.renter_id).maybeSingle(),
   ]);
@@ -59,10 +59,12 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
   const overdue = status === "paid" && !b.returned_at && now > new Date(b.return_due_at).getTime();
   const autoAt = b.returned_at ? fmtDateTime(new Date(new Date(b.returned_at).getTime() + autoMs).toISOString(), lang) + " WIB" : "";
   const returnedAt = b.returned_at ? fmtDateTime(b.returned_at, lang) + " WIB" : "";
+  const est = overdue ? lateFee(b.price_per_day, b.return_due_at, now) : null;
+  const canDispute = status === "completed" && b.late_fee_status === "held" && !!b.dispute_until && now < new Date(b.dispute_until).getTime();
   const errCode = typeof sp.e === "string" ? sp.e : null;
 
   const rfLabel = { manual: t.rf_manual, done_auto: t.rf_done_auto, done_manual: t.rf_done_manual };
-  const kindLabel = { cancel: t.kind_cancel, owner_cancel: t.kind_owner_cancel, deposit: t.kind_deposit, conflict: t.kind_conflict };
+  const kindLabel = { cancel: t.kind_cancel, owner_cancel: t.kind_owner_cancel, deposit: t.kind_deposit, conflict: t.kind_conflict, late_fee: t.kind_late_fee };
   const row = "flex justify-between gap-3 py-2 border-b border-dashed border-line text-sm";
 
   return (
@@ -179,14 +181,47 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
           <h2 className="font-bold mb-1">{t.payout_h}</h2>
           {((payouts ?? []) as Payout[]).map((p) => (
             <div key={p.id} className={row}>
-              <span className={p.status === "paid" ? "text-ok" : "text-[#7a3305]"}>{p.status === "paid" ? t.po_paid : t.po_to_pay}</span>
+              <span><span className="text-mute">{p.kind === "late_fee" ? t.po_kind_late_fee : t.po_kind_rental} · </span><span className={p.status === "paid" ? "text-ok" : "text-[#7a3305]"}>{p.status === "paid" ? t.po_paid : t.po_to_pay}</span></span>
               <b className="tabular-nums">{rp(p.amount)}</b>
             </div>
           ))}
         </div>
       )}
 
-      {overdue && <p className="bg-red-50 text-red-800 rounded-xl px-4 py-3 text-sm font-semibold mb-4">{t.overdue_note}</p>}
+      {overdue && (
+        <p className="bg-red-50 text-red-800 rounded-xl px-4 py-3 text-sm font-semibold mb-4">
+          {t.overdue_note}
+          {est && est.days > 0 && <span className="block font-normal mt-1">{t.overdue_est(est.days, rp(est.fee))}</span>}
+        </p>
+      )}
+      {status === "completed" && b.problem_at && b.late_fee_status === "disputed" && (
+        <p className="bg-peach text-[#7a3305] rounded-xl px-4 py-3 text-sm mb-4">
+          ⚠️ {t.problem_open(b.problem_by === b.owner_id ? t.who_owner : t.who_renter, b.problem_note ?? "")}
+        </p>
+      )}
+      {status === "completed" && b.late_fee > 0 && (
+        <div className="card mb-4 border-[#f3c9a5]">
+          <h2 className="font-bold mb-1">{t.late_h}</h2>
+          <div className={row}><span>{t.return_time_label}</span><b>{b.return_time ? fmtDateTime(b.return_time, lang) + " WIB" : "—"}</b></div>
+          <div className={row}><span>{t.late_calc(b.late_days, rp(b.price_per_day), rp(b.late_fee))}</span><b className="tabular-nums">{rp(b.late_fee)}</b></div>
+          <div className={row}><span>{t.late_kept}</span><span className="tabular-nums">{rp(b.late_fee_kept)}</span></div>
+          {b.late_fee_debt > 0 && (
+            <div className={`${row} text-red-700`}><span>{t.late_debt}</span><b className="tabular-nums">{rp(b.late_fee_debt)}</b></div>
+          )}
+          {b.late_fee_debt > 0 && (
+            <p className="text-xs mt-2 text-mute">{b.debt_paid_at ? t.late_debt_paid : t.late_debt_note}</p>
+          )}
+          <p className="text-sm mt-2">
+            {b.late_fee_status === "held" && b.dispute_until
+              ? t.late_held(fmtDateTime(b.dispute_until, lang) + " WIB")
+              : b.late_fee_status === "disputed"
+                ? t.late_disputed
+                : isOwner
+                  ? t.late_released_owner
+                  : t.late_released}
+          </p>
+        </div>
+      )}
       {status === "completed" && b.completed_how === "auto" && (
         <p className="bg-soft text-mute rounded-xl px-4 py-3 text-sm mb-4">{t.done_auto_note}</p>
       )}
@@ -223,7 +258,10 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
               {b.returned_at && !b.problem_at ? (
                 <p className="text-sm font-semibold mb-2">{t.return_marked_owner(returnedAt, autoAt)}</p>
               ) : !b.returned_at ? (
-                <p className="text-sm mb-2">{t.return_not_marked_owner}</p>
+                <>
+                  <p className="text-sm mb-2">{t.return_not_marked_owner}</p>
+                  <p className="text-xs text-mute mb-2">{t.owner_confirm_late}</p>
+                </>
               ) : null}
               <p className="text-sm text-mute mb-3">{t.complete_p}</p>
               <form action={completeBooking}>
@@ -238,7 +276,7 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
       )}
 
       {/* Laporkan masalah (pemilik atau penyewa) */}
-      {(isOwner || isRenter) && status === "paid" && afterPickup && !b.problem_at && (
+      {(isOwner || isRenter) && ((status === "paid" && afterPickup && !b.problem_at) || canDispute) && (
         <details className="card mb-4">
           <summary className="cursor-pointer font-bold text-[#7a3305]">⚠️ {t.problem_h}</summary>
           <p className="text-sm text-mute my-3">{t.problem_p}</p>
