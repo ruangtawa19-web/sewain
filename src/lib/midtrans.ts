@@ -1,5 +1,3 @@
-import { createHash } from "node:crypto";
-
 // Midtrans: sandbox (uang uji coba) kecuali MIDTRANS_IS_PRODUCTION=true.
 const SERVER_KEY = process.env.MIDTRANS_SERVER_KEY ?? "";
 export const MIDTRANS_PROD = process.env.MIDTRANS_IS_PRODUCTION === "true";
@@ -76,13 +74,6 @@ export async function getStatus(orderId: string): Promise<MidtransStatus | null>
   const data = (await res.json().catch(() => null)) as MidtransStatus | null;
   if (!data || !data.transaction_status) return null;
   return data;
-}
-
-/** Cek tanda tangan notifikasi: sha512(order_id + status_code + gross_amount + server_key). */
-export function validSignature(n: MidtransStatus) {
-  if (!n.signature_key) return false;
-  const expect = createHash("sha512").update(n.order_id + n.status_code + n.gross_amount + SERVER_KEY).digest("hex");
-  return expect === n.signature_key;
 }
 
 /** Ubah status Midtrans jadi status sederhana untuk database. */
