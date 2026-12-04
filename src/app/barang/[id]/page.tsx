@@ -7,6 +7,7 @@ import { catName, type Category } from "@/lib/dict";
 import { Gallery } from "@/components/Gallery";
 import { BookingBox, type BookAccess } from "@/components/BookingBox";
 import { jakartaToday } from "@/lib/booking";
+import { rp } from "@/lib/dict";
 import { startChat } from "./actions";
 import { SetupNotice } from "@/components/SetupNotice";
 
@@ -75,7 +76,7 @@ export default async function ItemPage({ params }: PageProps<"/barang/[id]">) {
           </>
         )}
       </div>
-      <div className="grid md:grid-cols-[1.35fr_1fr] gap-6 py-4 pb-8 items-start">
+      <div className="grid md:grid-cols-[1.35fr_1fr] gap-6 py-4 pb-24 md:pb-8 items-start">
         <div>
           <Gallery urls={urls} icon={item.category?.icon ?? "cam"} alt={item.title} />
           <h1 className="text-[clamp(22px,3.4vw,30px)] leading-tight font-extrabold tracking-tight mt-4 mb-1.5">{item.title}</h1>
@@ -134,6 +135,19 @@ export default async function ItemPage({ params }: PageProps<"/barang/[id]">) {
           access={access}
         />
       </div>
+      {/* HP: tombol pesan selalu terlihat di bawah layar */}
+      {item.is_available && access !== "own" && (
+        <div className="md:hidden fixed inset-x-0 bottom-[calc(57px+env(safe-area-inset-bottom))] z-20 bar-in border-t border-line bg-white/95 backdrop-blur">
+          <div className="container-x flex items-center gap-3 py-2.5">
+            <div className="flex-1 leading-tight">
+              <b className="text-lg tabular-nums">{rp(item.price_per_day)}</b>
+              <small className="text-mute"> / {t.per_day}</small>
+              <span className="block text-xs text-mute">Deposit {rp(item.deposit)}</span>
+            </div>
+            <a href="#pesan" className="btn-orange h-11 px-5">{t.pick_date_cta}</a>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

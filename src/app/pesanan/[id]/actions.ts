@@ -3,27 +3,31 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { getSession } from "@/lib/supabase/server";
 import { getOrigin } from "@/lib/origin";
-import { paymentsReady, startPayment, syncBookingPayment, tryAutoRefund } from "@/lib/payments";
+import { SNAP_POPUP, paymentsReady, startPayment, syncBookingPayment, tryAutoRefund } from "@/lib/payments";
 
 function back(id: string, e?: string): never {
   redirect(`/pesanan/${id}${e ? `?e=${encodeURIComponent(e)}` : ""}`);
 }
 const codeOf = (msg?: string) => msg?.match(/[a-z_]+/)?.[0] ?? "generic";
 
-export async function payBooking(formData: FormData) {
+export type PayState = { error?: string; pay?: { token: string; url: string } };
+
+export async function payBooking(_prev: PayState, formData: FormData): Promise<PayState> {
   const id = String(formData.get("id") ?? "");
   const { supabase, user, profile } = await getSession();
   if (!user) redirect(`/masuk?next=/pesanan/${id}`);
   const { data: b } = await supabase.from("bookings").select("id, renter_id, status").eq("id", id).maybeSingle();
   if (!b || b.renter_id !== user.id) back(id);
   if (!paymentsReady) back(id, "pay_not_ready");
-  let url: string | null = null;
+  let pay: { url: string; token: string } | null = null;
   try {
-    url = await startPayment(id, { name: profile?.full_name || user.email || "Penyewa", email: user.email, phone: profile?.phone }, await getOrigin());
+    pay = await startPayment(id, { name: profile?.full_name || user.email || "Penyewa", email: user.email, phone: profile?.phone }, await getOrigin());
   } catch {
     back(id, "pay_failed");
   }
-  redirect(url ?? `/pesanan/${id}`);
+  if (!pay) back(id);
+  if (SNAP_POPUP) return { pay };
+  redirect(pay.url);
 }
 
 export async function checkPayment(formData: FormData) {

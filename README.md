@@ -117,6 +117,7 @@ Login email sudah cukup untuk mulai. Untuk Google:
    - `MIDTRANS_SERVER_KEY` = Server Key Midtrans
    - `SUPABASE_SECRET_KEY` = secret key Supabase
    - `MIDTRANS_IS_PRODUCTION` = `false`
+   - `NEXT_PUBLIC_MIDTRANS_CLIENT_KEY` = Client Key Midtrans (`SB-Mid-client-...`, boleh publik). Membuat pembayaran tampil sebagai popup di dalam SewaIn; kalau kosong, penyewa diarahkan ke halaman Midtrans.
 
    Lalu **Deployments → ⋯ → Redeploy**.
 5. **Webhook**: Midtrans (Sandbox) → **Settings → Payment** (Notification URL) → isi `https://ALAMAT-VERCEL/api/midtrans/notify` → **Save**.

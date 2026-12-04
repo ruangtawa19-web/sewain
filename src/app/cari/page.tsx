@@ -96,7 +96,7 @@ export default async function SearchPage({ searchParams }: PageProps<"/cari">) {
       {error ? <p className="text-red-700">{t.err_generic}</p> : null}
       <p className="text-mute text-sm mb-3">{t.results(items.length)}</p>
       {items.length ? (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
+        <div className="stagger grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
           {items.map((it) => (
             <ItemCard key={it.id} item={it} t={t} />
           ))}

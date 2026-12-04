@@ -8,11 +8,11 @@ export function ItemCard({ item, t }: { item: ItemCardData; t: Dict }) {
   const photo = firstPhoto(item.photos);
   const icon = item.category?.icon ?? "cam";
   return (
-    <Link href={`/barang/${item.id}`} className="block border border-line rounded-2xl overflow-hidden bg-white hover:shadow-lg transition-shadow">
+    <Link href={`/barang/${item.id}`} className="group block border border-line rounded-2xl overflow-hidden bg-white transition duration-300 hover:-translate-y-1 hover:shadow-[0_18px_30px_-18px_rgba(18,26,51,.45)] active:scale-[.98]">
       <div className="aspect-[4/3] grid place-items-center overflow-hidden" style={{ background: catBg[icon] }}>
         {photo ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={photoUrl(photo)} alt={item.title} className="w-full h-full object-cover" loading="lazy" />
+          <img src={photoUrl(photo)} alt={item.title} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" loading="lazy" />
         ) : (
           <CatIcon name={icon} className="w-[62%] h-[62%]" />
         )}

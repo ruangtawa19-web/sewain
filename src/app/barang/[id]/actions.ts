@@ -4,9 +4,9 @@ import { getT } from "@/lib/lang";
 import { getSession } from "@/lib/supabase/server";
 import { bookingError } from "@/lib/booking";
 import { getOrigin } from "@/lib/origin";
-import { paymentsReady, startPayment } from "@/lib/payments";
+import { SNAP_POPUP, paymentsReady, startPayment } from "@/lib/payments";
 
-export type BookState = { error?: string };
+export type BookState = { error?: string; pay?: { bookingId: string; token: string; url: string } };
 
 export async function createBooking(_prev: BookState, formData: FormData): Promise<BookState> {
   const { t } = await getT();
@@ -25,9 +25,9 @@ export async function createBooking(_prev: BookState, formData: FormData): Promi
   const booking = data as { id: string };
 
   if (!paymentsReady) redirect(`/pesanan/${booking.id}?e=pay_not_ready`);
-  let url: string | null = null;
+  let pay: { url: string; token: string } | null = null;
   try {
-    url = await startPayment(
+    pay = await startPayment(
       booking.id,
       { name: profile?.full_name || user.email || "Penyewa", email: user.email, phone: profile?.phone },
       await getOrigin()
@@ -35,7 +35,8 @@ export async function createBooking(_prev: BookState, formData: FormData): Promi
   } catch {
     redirect(`/pesanan/${booking.id}?e=pay_failed`);
   }
-  redirect(url ?? `/pesanan/${booking.id}`);
+  if (pay && SNAP_POPUP) return { pay: { bookingId: booking.id, ...pay } }; // popup di halaman ini
+  redirect(pay?.url ?? `/pesanan/${booking.id}`);
 }
 
 export async function startChat(formData: FormData) {

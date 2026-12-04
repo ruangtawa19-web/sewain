@@ -11,28 +11,28 @@ export async function Header() {
   const session = isConfigured ? await getSession() : null;
   const user = session?.user;
   return (
-    <header className="border-b border-line bg-white">
-      <nav className="container-x flex items-center gap-3 py-3">
+    <header className="sticky top-0 z-30 border-b border-line bg-white/90 backdrop-blur">
+      <nav className="container-x flex items-center gap-3 py-2.5 md:py-3">
         <Link href="/" aria-label="SewaIn">
           <Logo height={30} />
         </Link>
         <span className="flex-1" />
-        <Link href="/cari" className="hidden md:inline text-sm font-semibold">
+        <Link href="/cari" className="hidden md:inline text-sm font-semibold rounded-lg px-2 py-1.5 transition-colors hover:bg-soft hover:text-brand">
           {t.nav_search}
         </Link>
         {user ? (
           <>
-            <Link href="/pesanan" className="hidden md:inline text-sm font-semibold">
+            <Link href="/pesanan" className="hidden md:inline text-sm font-semibold rounded-lg px-2 py-1.5 transition-colors hover:bg-soft hover:text-brand">
               {t.nav_bookings}
             </Link>
-            <Link href="/chat" className="hidden md:inline text-sm font-semibold">
+            <Link href="/chat" className="hidden md:inline text-sm font-semibold rounded-lg px-2 py-1.5 transition-colors hover:bg-soft hover:text-brand">
               {t.nav_chat}
             </Link>
-            <Link href="/barang-saya" className="hidden md:inline text-sm font-semibold">
+            <Link href="/barang-saya" className="hidden md:inline text-sm font-semibold rounded-lg px-2 py-1.5 transition-colors hover:bg-soft hover:text-brand">
               {t.nav_myitems}
             </Link>
             {session?.isAdmin && (
-              <Link href="/admin" className="hidden md:inline text-sm font-semibold text-orange-dark">
+              <Link href="/admin" className="hidden md:inline text-sm font-semibold text-orange-dark rounded-lg px-2 py-1.5 transition-colors hover:bg-peach">
                 {t.nav_admin}
               </Link>
             )}
@@ -44,7 +44,7 @@ export async function Header() {
         )}
         <LangToggle lang={lang} />
         {user ? (
-          <details className="relative">
+          <details className="relative hidden md:block">
             <summary
               className="list-none w-10 h-10 rounded-full bg-orange text-white font-extrabold grid place-items-center cursor-pointer"
               aria-label={t.nav_account}

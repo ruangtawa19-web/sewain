@@ -37,20 +37,23 @@ export async function syncBookingPayment(code: string) {
   }
 }
 
-/** Buat (atau pakai ulang) halaman bayar Midtrans Snap untuk pesanan. Mengembalikan URL. */
+/** Client key Midtrans (boleh publik). Kalau diisi, pembayaran tampil sebagai popup di dalam SewaIn. */
+export const SNAP_POPUP = Boolean(process.env.NEXT_PUBLIC_MIDTRANS_CLIENT_KEY);
+
+/** Buat (atau pakai ulang) transaksi Midtrans Snap untuk pesanan. Mengembalikan token + URL. */
 export async function startPayment(bookingId: string, renter: { name: string; email?: string | null; phone?: string | null }, origin: string) {
   const admin = createAdminClient();
   const { data: b, error } = await admin
     .from("bookings")
-    .select("id, code, item_title, days, price_per_day, deposit, total_amount, expires_at, status, snap_url")
+    .select("id, code, item_title, days, price_per_day, deposit, total_amount, expires_at, status, snap_url, snap_token")
     .eq("id", bookingId)
     .single();
   if (error || !b) throw error ?? new Error("booking not found");
   if (b.status !== "pending_payment" || new Date(b.expires_at).getTime() < Date.now()) return null;
-  if (b.snap_url) return b.snap_url as string;
+  if (b.snap_url && b.snap_token) return { url: b.snap_url as string, token: b.snap_token as string };
   const snap = await createSnap(b, renter, `${origin}/pesanan/${b.id}`);
   await admin.from("bookings").update({ snap_token: snap.token, snap_url: snap.redirect_url }).eq("id", b.id);
-  return snap.redirect_url;
+  return { url: snap.redirect_url, token: snap.token };
 }
 
 /** Coba refund otomatis lewat Midtrans. Kalau gagal, tetap di daftar refund manual admin. */

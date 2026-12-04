@@ -18,6 +18,8 @@
 
 html {
   color-scheme: light;
+  scroll-behavior: smooth;
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
@@ -27,7 +29,7 @@ body {
 }
 
 @utility btn {
-  @apply inline-flex items-center justify-center rounded-[10px] px-4 py-2.5 text-sm font-bold whitespace-nowrap cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed;
+  @apply inline-flex items-center justify-center rounded-[10px] px-4 py-2.5 text-sm font-bold whitespace-nowrap cursor-pointer transition duration-150 active:scale-[.97] disabled:opacity-60 disabled:cursor-not-allowed disabled:active:scale-100;
 }
 
 @utility btn-orange {
@@ -51,10 +53,70 @@ body {
 }
 
 @utility card {
-  @apply rounded-2xl border border-line bg-white p-5;
+  @apply rounded-2xl border border-line bg-white p-5 transition duration-200;
 }
 
 @utility container-x {
   @apply mx-auto w-full max-w-6xl px-4 sm:px-6;
 }
 
+
+/* ---------- Animasi ---------- */
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes slide-up {
+  from { transform: translateY(100%); }
+  to { transform: none; }
+}
+@keyframes shimmer {
+  from { background-position: -200% 0; }
+  to { background-position: 200% 0; }
+}
+
+/* Halaman baru masuk dengan halus */
+/* "backwards" (bukan "both"): setelah selesai tidak menyisakan transform,
+   supaya elemen "fixed" di dalam halaman tetap menempel di layar. */
+.page-in {
+  animation: fade-up 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+
+/* Daftar (kartu barang, pesanan, chat) muncul satu per satu */
+.stagger > * {
+  animation: fade-up 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+.stagger > :nth-child(2) { animation-delay: 40ms; }
+.stagger > :nth-child(3) { animation-delay: 80ms; }
+.stagger > :nth-child(4) { animation-delay: 120ms; }
+.stagger > :nth-child(5) { animation-delay: 160ms; }
+.stagger > :nth-child(6) { animation-delay: 200ms; }
+.stagger > :nth-child(7) { animation-delay: 240ms; }
+.stagger > :nth-child(n + 8) { animation-delay: 280ms; }
+
+.msg-in {
+  animation: fade-up 0.25s ease-out backwards;
+}
+.bar-in {
+  animation: slide-up 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+/* Kerangka loading berkilau */
+.skeleton {
+  background: linear-gradient(90deg, var(--color-soft) 25%, #e9edf6 50%, var(--color-soft) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.2s linear infinite;
+}
+
+/* Hormati pengaturan "kurangi animasi" di HP */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

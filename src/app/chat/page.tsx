@@ -31,13 +31,13 @@ export default async function ChatListPage() {
     <div className="container-x py-6 max-w-2xl">
       <h1 className="text-2xl font-extrabold tracking-tight mb-4">{t.chat_h}</h1>
       {convs.length === 0 && <p className="text-mute">{t.no_chats}</p>}
-      <ul className="grid gap-2">
+      <ul className="stagger grid gap-2">
         {convs.map((c) => {
           const other = c.owner_id === user.id ? c.renter_id : c.owner_id;
           const who = name.get(other) || t.owner_fallback;
           return (
             <li key={c.id}>
-              <Link href={`/chat/${c.id}`} className="card p-4 flex items-center gap-3 hover:border-brand">
+              <Link href={`/chat/${c.id}`} className="card p-4 flex items-center gap-3 hover:border-brand hover:shadow-md active:scale-[.99]">
                 <span className="w-11 h-11 rounded-full bg-orange text-white font-extrabold grid place-items-center flex-none">
                   {who.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase()}
                 </span>

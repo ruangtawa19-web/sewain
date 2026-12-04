@@ -8,7 +8,8 @@ import { SetupNotice } from "@/components/SetupNotice";
 import { STATUS_STYLE, bookingError, cancelRefund, fmtDateTime, fmtDay, nowMs, waLink, type Booking } from "@/lib/booking";
 import { paymentsReady, syncBookingPayment } from "@/lib/payments";
 import { MIDTRANS_PROD } from "@/lib/midtrans";
-import { cancelBooking, checkPayment, completeBooking, payBooking } from "./actions";
+import { cancelBooking, checkPayment, completeBooking } from "./actions";
+import { PayButton } from "./PayButton";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SELECT = "*";
@@ -54,7 +55,7 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
   const row = "flex justify-between gap-3 py-2 border-b border-dashed border-line text-sm";
 
   return (
-    <div className="container-x py-6 max-w-2xl">
+    <div className="container-x py-6 max-w-2xl [&>.card]:transition">
       <Link href={isOwner ? "/pesanan?tab=masuk" : "/pesanan"} className="text-sm text-mute">{t.back_bookings}</Link>
       <div className="flex flex-wrap items-start justify-between gap-3 mt-3 mb-4">
         <div>
@@ -85,10 +86,7 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
       {status === "pending_payment" && isRenter && (
         <div className="card mb-4 border-orange">
           <p className="text-sm mb-3">{t.pay_before(fmtDateTime(b.expires_at, lang) + " WIB")}</p>
-          <form action={payBooking}>
-            <input type="hidden" name="id" value={b.id} />
-            <button className="btn-orange w-full h-12 text-[15px]">{t.pay_now} · {rp(b.total_amount)}</button>
-          </form>
+          <PayButton id={b.id} label={`${t.pay_now} · ${rp(b.total_amount)}`} busy={t.processing} />
           {b.snap_url && (
             <form action={checkPayment} className="mt-2">
               <input type="hidden" name="id" value={b.id} />

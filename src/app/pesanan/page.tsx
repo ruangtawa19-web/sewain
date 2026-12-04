@@ -35,12 +35,12 @@ export default async function BookingsPage({ searchParams }: PageProps<"/pesanan
         <Link href="/pesanan?tab=masuk" className={tabCls(tab === "masuk")}>{t.tab_incoming}</Link>
       </div>
       {rows.length === 0 && <p className="text-mute">{t.no_bookings}</p>}
-      <ul className="grid gap-3">
+      <ul className="stagger grid gap-3">
         {rows.map((b) => {
           const st = b.status === "pending_payment" && new Date(b.expires_at).getTime() < now ? "expired" : b.status;
           return (
             <li key={b.id}>
-              <Link href={`/pesanan/${b.id}`} className="card p-4 flex flex-wrap items-center gap-3 hover:border-brand">
+              <Link href={`/pesanan/${b.id}`} className="card p-4 flex flex-wrap items-center gap-3 hover:border-brand hover:shadow-md active:scale-[.99]">
                 <div className="flex-1 min-w-0">
                   <b className="block truncate">{b.item_title}</b>
                   <span className="text-sm text-mute">

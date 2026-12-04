@@ -40,10 +40,10 @@ export default async function Home() {
 
       <section className="container-x py-8">
         <h2 className="text-[22px] font-bold tracking-tight mb-3.5">{t.cat_h}</h2>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <div className="stagger flex md:grid md:grid-cols-4 gap-3 overflow-x-auto snap-x -mx-4 px-4 md:mx-0 md:px-0 pb-1 [scrollbar-width:none]">
           {categories.map((c) => (
-            <Link key={c.id} href={`/cari?kategori=${c.slug}`} className="bg-sky rounded-2xl p-3.5 flex items-center gap-3 font-bold hover:ring-2 hover:ring-brand">
-              <CatIcon name={c.icon} className="w-11 h-11 flex-none" />
+            <Link key={c.id} href={`/cari?kategori=${c.slug}`} className="snap-start flex-none md:flex-auto bg-sky rounded-2xl p-3 md:p-3.5 flex items-center gap-2.5 md:gap-3 font-bold whitespace-nowrap transition duration-200 hover:ring-2 hover:ring-brand hover:-translate-y-0.5 active:scale-95">
+              <CatIcon name={c.icon} className="w-9 h-9 md:w-11 md:h-11 flex-none" />
               <span>{catName(c, lang)}</span>
             </Link>
           ))}
@@ -56,7 +56,7 @@ export default async function Home() {
           <Link href="/cari" className="text-sm font-semibold text-brand">{t.pop_all} →</Link>
         </div>
         {items && items.length ? (
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
+          <div className="stagger grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
             {(items as unknown as ItemCardData[]).map((it) => (
               <ItemCard key={it.id} item={it} t={t} />
             ))}

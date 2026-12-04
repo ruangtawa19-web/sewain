@@ -2,6 +2,10 @@
 export const m2id = {
   nav_bookings: "Pesanan",
   nav_chat: "Chat",
+  nav_home: "Beranda",
+  nav_search_short: "Cari",
+  nav_me: "Akun",
+  pick_date_cta: "Pilih tanggal",
 
   pick_dates: "Pilih tanggal sewa",
   pick_start: "Ketuk tanggal mulai sewa.",
@@ -132,6 +136,10 @@ export type M2Dict = typeof m2id;
 export const m2en: M2Dict = {
   nav_bookings: "Bookings",
   nav_chat: "Chat",
+  nav_home: "Home",
+  nav_search_short: "Search",
+  nav_me: "Account",
+  pick_date_cta: "Choose dates",
 
   pick_dates: "Choose rental dates",
   pick_start: "Tap the start date.",

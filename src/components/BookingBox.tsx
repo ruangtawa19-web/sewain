@@ -1,6 +1,8 @@
 "use client";
 import Link from "next/link";
-import { useActionState, useMemo, useState } from "react";
+import { useActionState, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { openSnap } from "@/lib/snap-client";
 import { dict, rp, type Lang } from "@/lib/dict";
 import { fmtShort } from "@/lib/booking";
 import { createBooking, type BookState } from "@/app/barang/[id]/actions";
@@ -31,7 +33,13 @@ const HOURS = Array.from({ length: 15 }, (_, i) => `${String(i + 7).padStart(2, 
 
 export function BookingBox({ lang, itemId, price, deposit, available, availFrom, availUntil, busy, today, access }: Props) {
   const t = dict[lang];
+  const router = useRouter();
   const [state, action, pending] = useActionState<BookState, FormData>(createBooking, {});
+  // Pesanan dibuat: buka popup bayar Midtrans di halaman ini, lalu ke detail pesanan.
+  useEffect(() => {
+    const pay = state.pay;
+    if (pay) openSnap(pay.token, pay.url, () => router.push(`/pesanan/${pay.bookingId}`));
+  }, [state, router]);
   const [month, setMonth] = useState(() => (availFrom && availFrom > today ? availFrom : today).slice(0, 7));
   const [start, setStart] = useState<string | null>(null);
   const [end, setEnd] = useState<string | null>(null);
@@ -77,7 +85,7 @@ export function BookingBox({ lang, itemId, price, deposit, available, availFrom,
   const navBtn = "w-9 h-9 rounded-[10px] border-[1.5px] border-line bg-white font-bold text-brand hover:border-brand cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed";
 
   return (
-    <aside className="border border-line rounded-[18px] p-[18px] shadow-[0_14px_30px_-20px_rgba(18,26,51,.4)] md:sticky md:top-3">
+    <aside id="pesan" className="scroll-mt-20 border border-line rounded-[18px] p-[18px] shadow-[0_14px_30px_-20px_rgba(18,26,51,.4)] md:sticky md:top-20">
       <div className="grid grid-cols-2 gap-2.5 mb-3.5">
         <div className="rounded-xl px-3 py-2.5 bg-sky text-night">
           <small className="block text-xs font-bold">{t.price_day}</small>
@@ -117,7 +125,7 @@ export function BookingBox({ lang, itemId, price, deposit, available, availFrom,
                   type="button"
                   disabled={off}
                   onClick={() => pick(d)}
-                  className={`h-9 rounded-lg text-sm font-semibold tabular-nums ${
+                  className={`h-10 md:h-9 rounded-lg text-sm font-semibold tabular-nums transition-colors duration-150 active:scale-90 ${
                     sel
                       ? edge ? "bg-brand text-white" : "bg-sky text-night"
                       : isBusy

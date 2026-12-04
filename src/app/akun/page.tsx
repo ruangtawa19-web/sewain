@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { signOut } from "@/app/actions";
 import { redirect } from "next/navigation";
 import { getT } from "@/lib/lang";
 import { isConfigured } from "@/lib/supabase/env";
@@ -10,7 +12,7 @@ import { updateProfile } from "./actions";
 export default async function AccountPage({ searchParams }: PageProps<"/akun">) {
   const { lang, t } = await getT();
   if (!isConfigured) return <SetupNotice t={t} />;
-  const { supabase, user, profile } = await getSession();
+  const { supabase, user, profile, isAdmin } = await getSession();
   if (!user) redirect("/masuk?next=/akun");
   const sp = await searchParams;
   const status = profile?.ktp_status ?? "none";
@@ -35,6 +37,24 @@ export default async function AccountPage({ searchParams }: PageProps<"/akun">) 
 
   return (
     <div className="container-x py-6 grid md:grid-cols-2 gap-5 items-start">
+      {/* Menu cepat khusus HP (di desktop ada di menu avatar kanan atas) */}
+      <nav className="md:hidden card p-2 grid stagger">
+        {[
+          { href: "/barang-saya", label: t.nav_myitems, show: true },
+          { href: "/pesanan", label: t.nav_bookings, show: true },
+          { href: "/chat", label: t.nav_chat, show: true },
+          { href: "/admin", label: t.nav_admin, show: isAdmin },
+        ]
+          .filter((l) => l.show)
+          .map((l) => (
+            <Link key={l.href} href={l.href} className="flex items-center justify-between rounded-xl px-3 py-3 font-semibold active:bg-soft">
+              {l.label} <span className="text-mute">›</span>
+            </Link>
+          ))}
+        <form action={signOut}>
+          <button className="w-full text-left rounded-xl px-3 py-3 font-semibold text-red-700 active:bg-soft cursor-pointer">{t.nav_logout}</button>
+        </form>
+      </nav>
       <section className="card">
         <h1 className="text-2xl font-extrabold tracking-tight mb-1">{t.account_h}</h1>
         <p className="text-mute text-sm mb-4">{user.email}</p>

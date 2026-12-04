@@ -98,7 +98,7 @@ export function ChatRoom({ conversationId, userId, initial, lang }: { conversati
         {msgs.map((m) => {
           const mine = m.sender_id === userId;
           return (
-            <div key={m.id} className={`max-w-[80%] ${mine ? "justify-self-end text-right" : "justify-self-start"}`}>
+            <div key={m.id} className={`msg-in max-w-[80%] ${mine ? "justify-self-end text-right" : "justify-self-start"}`}>
               <div className={`rounded-2xl px-3.5 py-2 text-[15px] whitespace-pre-wrap break-words text-left ${mine ? "bg-brand text-white rounded-br-md" : "bg-soft text-ink rounded-bl-md"}`}>
                 {m.body}
               </div>
