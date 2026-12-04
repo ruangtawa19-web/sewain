@@ -45,12 +45,10 @@ export default async function ItemPage({ params }: PageProps<"/barang/[id]">) {
   if (!data) notFound();
   const item = data as unknown as ItemDetail;
 
-  const { data: owner } = await supabase
-    .from("public_profiles")
-    .select("full_name, is_verified, created_at")
-    .eq("id", item.owner_id)
-    .maybeSingle();
-  const { data: busy } = await supabase.rpc("item_busy_dates", { p_item: item.id });
+  const [{ data: owner }, { data: busy }] = await Promise.all([
+    supabase.from("public_profiles").select("full_name, is_verified, created_at").eq("id", item.owner_id).maybeSingle(),
+    supabase.rpc("item_busy_dates", { p_item: item.id }),
+  ]);
   const access: BookAccess = !user
     ? "guest"
     : user.id === item.owner_id

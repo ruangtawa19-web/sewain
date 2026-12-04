@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { SUPABASE_KEY, SUPABASE_URL } from "./env";
@@ -20,19 +21,24 @@ export async function createClient() {
   });
 }
 
-/** User yang sedang login (atau null) + profilnya + apakah admin. */
-export async function getSession() {
+/**
+ * User yang sedang login (atau null) + profilnya + apakah admin.
+ * Dibungkus cache(): Header, banner, dan halaman memakai hasil yang sama dalam satu
+ * request, jadi Supabase cukup ditanya sekali (sebelumnya 3x per pindah halaman).
+ * getClaims() memeriksa login secara lokal (tanpa bolak-balik ke server Auth).
+ */
+export const getSession = cache(async () => {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return { supabase, user: null, profile: null, isAdmin: false };
+  const { data } = await supabase.auth.getClaims();
+  const claims = data?.claims;
+  if (!claims?.sub) return { supabase, user: null, profile: null, isAdmin: false };
+  const user = { id: claims.sub, email: (claims.email as string | undefined) ?? null };
   const [{ data: profile }, { data: isAdmin }] = await Promise.all([
     supabase.from("profiles").select("id, full_name, phone, city_id, ktp_status").eq("id", user.id).maybeSingle(),
     supabase.rpc("is_admin"),
   ]);
   return { supabase, user, profile: profile as Profile | null, isAdmin: Boolean(isAdmin) };
-}
+});
 
 export type Profile = {
   id: string;

@@ -13,15 +13,17 @@ export default async function AccountPage({ searchParams }: PageProps<"/akun">) 
   const { supabase, user, profile } = await getSession();
   if (!user) redirect("/masuk?next=/akun");
   const sp = await searchParams;
-  const { cities } = await getRefs(supabase);
   const status = profile?.ktp_status ?? "none";
-  const { data: lastKtp } = await supabase
-    .from("ktp_verifications")
-    .select("status, admin_note, created_at")
-    .eq("user_id", user.id)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
+  const [{ cities }, { data: lastKtp }] = await Promise.all([
+    getRefs(supabase),
+    supabase
+      .from("ktp_verifications")
+      .select("status, admin_note, created_at")
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+  ]);
 
   const badge: Record<string, string> = {
     none: "bg-soft text-mute",

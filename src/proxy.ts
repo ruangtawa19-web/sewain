@@ -19,7 +19,8 @@ export async function proxy(request: NextRequest) {
       },
     },
   });
-  await supabase.auth.getUser();
+  // getClaims() memperbarui sesi kalau hampir habis, dan memeriksa token secara lokal (cepat).
+  await supabase.auth.getClaims();
   return response;
 }
 
