@@ -30,13 +30,21 @@ export type Booking = {
   cancelled_at: string | null;
   cancelled_by: string | null;
   cancel_reason: string | null;
+  returned_at: string | null;
+  problem_at: string | null;
+  problem_by: string | null;
+  problem_note: string | null;
+  completed_how: "owner" | "admin" | "auto" | null;
   created_at: string;
 };
+
+/** Pesanan selesai otomatis sekian jam setelah penyewa menandai barang kembali. */
+export const AUTO_CONFIRM_HOURS = 48;
 
 const ERRORS = [
   "not_logged_in", "need_ktp", "need_phone", "item_unavailable", "own_item", "bad_days", "too_soon",
   "outside_window", "dates_taken", "pay_not_ready", "pay_failed", "cannot_cancel", "after_pickup",
-  "before_pickup", "cannot_complete", "too_many_pending",
+  "before_pickup", "cannot_complete", "too_many_pending", "cannot_report", "need_note",
 ] as const;
 
 /** Ubah kode error dari database (misal "dates_taken") jadi kalimat yang ramah. */

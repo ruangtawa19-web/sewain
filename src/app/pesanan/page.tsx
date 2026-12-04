@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
+import { runAutoComplete } from "@/lib/payments";
 import { getT } from "@/lib/lang";
 import { rp } from "@/lib/dict";
 import { isConfigured } from "@/lib/supabase/env";
@@ -12,6 +14,7 @@ export default async function BookingsPage({ searchParams }: PageProps<"/pesanan
   if (!isConfigured) return <SetupNotice t={t} />;
   const { supabase, user } = await getSession();
   if (!user) redirect("/masuk?next=/pesanan");
+  after(runAutoComplete);
   const sp = await searchParams;
   const tab = sp.tab === "masuk" ? "masuk" : "sewa";
 

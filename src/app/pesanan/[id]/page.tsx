@@ -5,10 +5,10 @@ import { rp } from "@/lib/dict";
 import { isConfigured } from "@/lib/supabase/env";
 import { getSession } from "@/lib/supabase/server";
 import { SetupNotice } from "@/components/SetupNotice";
-import { STATUS_STYLE, bookingError, cancelRefund, fmtDateTime, fmtDay, nowMs, waLink, type Booking } from "@/lib/booking";
-import { paymentsReady, syncBookingPayment } from "@/lib/payments";
+import { AUTO_CONFIRM_HOURS, STATUS_STYLE, bookingError, cancelRefund, fmtDateTime, fmtDay, nowMs, waLink, type Booking } from "@/lib/booking";
+import { paymentsReady, runAutoComplete, syncBookingPayment } from "@/lib/payments";
 import { MIDTRANS_PROD } from "@/lib/midtrans";
-import { cancelBooking, checkPayment, completeBooking } from "./actions";
+import { cancelBooking, checkPayment, completeBooking, markReturned, reportProblem } from "./actions";
 import { PayButton } from "./PayButton";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -34,6 +34,13 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
     const r = await syncBookingPayment(data.code);
     if (r && r !== "ignored" && r !== "not_found") ({ data } = await supabase.from("bookings").select(SELECT).eq("id", id).maybeSingle());
   }
+  // Sudah lewat 48 jam sejak ditandai kembali tanpa laporan → selesaikan otomatis dulu.
+  const autoMs = AUTO_CONFIRM_HOURS * 3600 * 1000;
+  if (data.status === "paid" && data.returned_at && !data.problem_at && new Date(data.returned_at).getTime() + autoMs <= nowMs()) {
+    await runAutoComplete();
+    ({ data } = await supabase.from("bookings").select(SELECT).eq("id", id).maybeSingle());
+    if (!data) notFound();
+  }
   const b = data as Booking;
   const isRenter = b.renter_id === user.id;
   const isOwner = b.owner_id === user.id;
@@ -48,6 +55,10 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
   ]);
   const contact = ((contacts ?? []) as Contact[])[0];
   const refund = cancelRefund(b, isRenter, now);
+  const afterPickup = now >= new Date(b.pickup_at).getTime();
+  const overdue = status === "paid" && !b.returned_at && now > new Date(b.return_due_at).getTime();
+  const autoAt = b.returned_at ? fmtDateTime(new Date(new Date(b.returned_at).getTime() + autoMs).toISOString(), lang) + " WIB" : "";
+  const returnedAt = b.returned_at ? fmtDateTime(b.returned_at, lang) + " WIB" : "";
   const errCode = typeof sp.e === "string" ? sp.e : null;
 
   const rfLabel = { manual: t.rf_manual, done_auto: t.rf_done_auto, done_manual: t.rf_done_manual };
@@ -175,12 +186,45 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
         </div>
       )}
 
+      {overdue && <p className="bg-red-50 text-red-800 rounded-xl px-4 py-3 text-sm font-semibold mb-4">{t.overdue_note}</p>}
+      {status === "completed" && b.completed_how === "auto" && (
+        <p className="bg-soft text-mute rounded-xl px-4 py-3 text-sm mb-4">{t.done_auto_note}</p>
+      )}
+      {status === "paid" && b.problem_at && (
+        <p className="bg-peach text-[#7a3305] rounded-xl px-4 py-3 text-sm mb-4">
+          ⚠️ {t.problem_open(b.problem_by === b.owner_id ? t.who_owner : t.who_renter, b.problem_note ?? "")}
+        </p>
+      )}
+
+      {/* Penyewa menandai barang sudah kembali */}
+      {isRenter && status === "paid" && afterPickup && (
+        <div className="card mb-4">
+          <h2 className="font-bold mb-1">{t.return_h}</h2>
+          {b.returned_at ? (
+            <p className="text-sm text-mute">{b.problem_at ? t.return_marked_short(returnedAt) : t.return_marked_renter(returnedAt, autoAt)}</p>
+          ) : (
+            <>
+              <p className="text-sm text-mute mb-3">{t.return_mark_p}</p>
+              <form action={markReturned}>
+                <input type="hidden" name="id" value={b.id} />
+                <button className="btn-blue w-full h-11">✓ {t.return_mark_btn}</button>
+              </form>
+            </>
+          )}
+        </div>
+      )}
+
       {/* Konfirmasi barang kembali (pemilik) */}
       {isOwner && status === "paid" && (
         <div className="card mb-4">
           <h2 className="font-bold mb-1">{t.complete_h}</h2>
-          {now >= new Date(b.pickup_at).getTime() ? (
+          {afterPickup ? (
             <>
+              {b.returned_at && !b.problem_at ? (
+                <p className="text-sm font-semibold mb-2">{t.return_marked_owner(returnedAt, autoAt)}</p>
+              ) : !b.returned_at ? (
+                <p className="text-sm mb-2">{t.return_not_marked_owner}</p>
+              ) : null}
               <p className="text-sm text-mute mb-3">{t.complete_p}</p>
               <form action={completeBooking}>
                 <input type="hidden" name="id" value={b.id} />
@@ -191,6 +235,19 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
             <p className="text-sm text-mute">{t.complete_wait}</p>
           )}
         </div>
+      )}
+
+      {/* Laporkan masalah (pemilik atau penyewa) */}
+      {(isOwner || isRenter) && status === "paid" && afterPickup && !b.problem_at && (
+        <details className="card mb-4">
+          <summary className="cursor-pointer font-bold text-[#7a3305]">⚠️ {t.problem_h}</summary>
+          <p className="text-sm text-mute my-3">{t.problem_p}</p>
+          <form action={reportProblem} className="grid gap-2">
+            <input type="hidden" name="id" value={b.id} />
+            <textarea name="note" required maxLength={500} rows={3} placeholder={t.problem_ph} className="input" />
+            <button className="btn-ghost text-[#7a3305]">{t.problem_btn}</button>
+          </form>
+        </details>
       )}
 
       {/* Batalkan */}

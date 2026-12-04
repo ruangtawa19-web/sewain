@@ -60,3 +60,24 @@ export async function completeBooking(formData: FormData) {
   revalidatePath("/pesanan");
   back(id);
 }
+
+export async function markReturned(formData: FormData) {
+  const id = String(formData.get("id") ?? "");
+  const { supabase, user } = await getSession();
+  if (!user) redirect(`/masuk?next=/pesanan/${id}`);
+  const { error } = await supabase.rpc("mark_returned", { p_id: id });
+  if (error) back(id, codeOf(error.message));
+  revalidatePath("/pesanan");
+  back(id);
+}
+
+export async function reportProblem(formData: FormData) {
+  const id = String(formData.get("id") ?? "");
+  const { supabase, user } = await getSession();
+  if (!user) redirect(`/masuk?next=/pesanan/${id}`);
+  const note = String(formData.get("note") ?? "").slice(0, 500);
+  const { error } = await supabase.rpc("report_problem", { p_id: id, p_note: note });
+  if (error) back(id, codeOf(error.message));
+  revalidatePath("/pesanan");
+  back(id);
+}

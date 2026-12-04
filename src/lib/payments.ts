@@ -76,3 +76,14 @@ export async function tryAutoRefund(refundId: string | null | undefined) {
     return false;
   }
 }
+
+/** Selesaikan otomatis pesanan yang sudah ditandai kembali > 48 jam tanpa laporan masalah. */
+export async function runAutoComplete() {
+  if (!hasSecretKey) return;
+  try {
+    const { data } = await createAdminClient().rpc("auto_complete_bookings");
+    for (const id of (data ?? []) as string[]) await tryAutoRefund(id);
+  } catch {
+    // diam saja: akan dicoba lagi saat halaman berikutnya dibuka
+  }
+}

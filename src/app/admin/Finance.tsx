@@ -2,20 +2,26 @@ import Link from "next/link";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { rp, type Dict, type Lang } from "@/lib/dict";
 import { STATUS_STYLE, fmtDateTime, fmtShort, waLink, type Booking } from "@/lib/booking";
-import { markPayoutPaid, markRefundDone } from "./actions";
+import { runAutoComplete } from "@/lib/payments";
+import { adminFinishBooking, markPayoutPaid, markRefundDone } from "./actions";
 
 type Refund = { id: string; booking_id: string; renter_id: string; amount: number; kind: string; created_at: string; booking: { code: string; payment_type: string | null } | null };
 type Payout = { id: string; booking_id: string; owner_id: string; amount: number; created_at: string; booking: { code: string } | null };
 
 // Halaman admin: dana ditahan, komisi, refund manual, transfer ke pemilik.
 export async function Finance({ supabase, t, lang }: { supabase: SupabaseClient; t: Dict; lang: Lang }) {
-  const [{ data: held }, { data: earned }, { data: refunds }, { data: payouts }, { data: recent }] = await Promise.all([
+  await runAutoComplete();
+  const nowIso = new Date().toISOString();
+  const [{ data: held }, { data: earned }, { data: refunds }, { data: payouts }, { data: recent }, { data: attention }] = await Promise.all([
     supabase.from("bookings").select("total_amount, platform_fee").eq("status", "paid"),
     supabase.from("bookings").select("commission_earned").gt("commission_earned", 0),
     supabase.from("refunds").select("id, booking_id, renter_id, amount, kind, created_at, booking:bookings(code, payment_type)").eq("status", "manual").order("created_at"),
     supabase.from("payouts").select("id, booking_id, owner_id, amount, created_at, booking:bookings(code)").eq("status", "to_pay").order("created_at"),
     supabase.from("bookings").select("*").order("created_at", { ascending: false }).limit(20),
+    supabase.from("bookings").select("*").eq("status", "paid")
+      .or(`problem_at.not.is.null,and(returned_at.is.null,return_due_at.lt."${nowIso}")`).order("return_due_at"),
   ]);
+  const att = (attention ?? []) as Booking[];
   const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
   const heldTotal = sum((held ?? []).map((b) => b.total_amount));
   const pendingComm = sum((held ?? []).map((b) => b.platform_fee));
@@ -23,7 +29,7 @@ export async function Finance({ supabase, t, lang }: { supabase: SupabaseClient;
   const rf = (refunds ?? []) as unknown as Refund[];
   const po = (payouts ?? []) as unknown as Payout[];
 
-  const ids = [...new Set([...rf.map((r) => r.renter_id), ...po.map((p) => p.owner_id)])];
+  const ids = [...new Set([...rf.map((r) => r.renter_id), ...po.map((p) => p.owner_id), ...att.flatMap((b) => [b.owner_id, b.renter_id])])];
   const { data: people } = ids.length ? await supabase.from("profiles").select("id, full_name, phone").in("id", ids) : { data: [] };
   const who = new Map((people ?? []).map((p) => [p.id as string, p as { full_name: string; phone: string | null }]));
   const kindLabel: Record<string, string> = { cancel: t.kind_cancel, owner_cancel: t.kind_owner_cancel, deposit: t.kind_deposit, conflict: t.kind_conflict };
@@ -36,6 +42,37 @@ export async function Finance({ supabase, t, lang }: { supabase: SupabaseClient;
         <Stat label={t.fin_comm} value={rp(earnedTotal)} tone="bg-[#eaf7f0] text-[#0d5c37]" />
         <Stat label={t.fin_comm_pending} value={rp(pendingComm)} tone="bg-soft text-ink" />
         <Stat label={t.fin_refund_todo} value={`${rf.length} · ${rp(sum(rf.map((r) => r.amount)))}`} tone="bg-peach text-[#7a3305]" />
+      </div>
+
+      <h2 className="font-bold text-lg mb-1">{t.fin_attention} ({att.length})</h2>
+      <p className="text-sm text-mute mb-3">{t.fin_attention_hint}</p>
+      {att.length === 0 && <p className="text-mute mb-6">{t.fin_empty}</p>}
+      <div className="grid gap-3 mb-8">
+        {att.map((b) => (
+          <div key={b.id} className="card p-4 grid gap-2 border-[#f3c9a5]">
+            <div className="flex flex-wrap justify-between gap-2 text-sm">
+              <span>
+                <Link href={`/pesanan/${b.id}`} className="font-bold text-brand">{b.code}</Link> · {b.item_title}
+              </span>
+              <b className="text-[#7a3305]">{b.problem_at ? t.fin_problem : t.fin_overdue}</b>
+            </div>
+            {b.problem_at && (
+              <p className="text-sm bg-peach/60 rounded-lg px-3 py-2">
+                {t.problem_open(b.problem_by === b.owner_id ? t.who_owner : t.who_renter, b.problem_note ?? "")}
+              </p>
+            )}
+            <p className="text-xs text-mute">
+              {t.return_by}: {fmtDateTime(b.return_due_at, lang)} WIB
+              {b.returned_at && <> · {t.fin_marked_returned}: {fmtDateTime(b.returned_at, lang)} WIB</>}
+            </p>
+            <div>{t.owner_label}: <Person p={who.get(b.owner_id)} t={t} /></div>
+            <div>{t.renter_label}: <Person p={who.get(b.renter_id)} t={t} /></div>
+            <form action={adminFinishBooking}>
+              <input type="hidden" name="id" value={b.id} />
+              <button className="btn-ghost">✓ {t.fin_finish} · {rp(b.deposit)}</button>
+            </form>
+          </div>
+        ))}
       </div>
 
       <h2 className="font-bold text-lg mb-1">{t.fin_refund_todo} ({rf.length})</h2>

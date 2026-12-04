@@ -1,6 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { getSession } from "@/lib/supabase/server";
+import { tryAutoRefund } from "@/lib/payments";
 
 export async function reviewKtp(formData: FormData) {
   const { supabase, user, isAdmin } = await getSession();
@@ -26,5 +27,13 @@ export async function markPayoutPaid(formData: FormData) {
   const { supabase, isAdmin } = await getSession();
   if (!isAdmin) return;
   await supabase.rpc("admin_payout_paid", { p_id: String(formData.get("id")), p_note: String(formData.get("note") ?? "").slice(0, 200) });
+  revalidatePath("/admin");
+}
+
+export async function adminFinishBooking(formData: FormData) {
+  const { supabase, isAdmin } = await getSession();
+  if (!isAdmin) return;
+  const { data } = await supabase.rpc("complete_booking", { p_id: String(formData.get("id")) });
+  await tryAutoRefund((data as { refund_id: string | null } | null)?.refund_id);
   revalidatePath("/admin");
 }

@@ -110,7 +110,7 @@ Login email sudah cukup untuk mulai. Untuk Google:
 
 ## Milestone 2: setup pembayaran
 
-1. **SQL**: buka [`supabase/migrations/0002_milestone2.sql`](supabase/migrations/0002_milestone2.sql) → Copy raw file → Supabase **SQL Editor** → **New query** → tempel → **Run** (harus *Success*). Lalu ulangi dengan [`0003_booking_guards.sql`](supabase/migrations/0003_booking_guards.sql).
+1. **SQL**: buka [`supabase/migrations/0002_milestone2.sql`](supabase/migrations/0002_milestone2.sql) → Copy raw file → Supabase **SQL Editor** → **New query** → tempel → **Run** (harus *Success*). Lalu ulangi dengan [`0003_booking_guards.sql`](supabase/migrations/0003_booking_guards.sql) dan [`0004_return_flow.sql`](supabase/migrations/0004_return_flow.sql).
 2. **Midtrans Sandbox**: daftar gratis di [dashboard.midtrans.com](https://dashboard.midtrans.com), pastikan mode **Sandbox** (pojok kiri atas) → **Settings → Access Keys** → salin **Server Key** (`SB-Mid-server-...`).
 3. **Supabase secret key**: **Project Settings → API Keys** → bagian **Secret keys** → salin (`sb_secret_...`). Kalau belum ada, tekan **Add new secret key**.
 4. **Vercel → Settings → Environment Variables**, tambahkan:
@@ -134,3 +134,11 @@ cp .env.example .env.local   # isi URL & key
 npm install
 npm run dev
 ```
+
+## Catatan desain (disetujui klien)
+
+- Nomor HP dan tombol WhatsApp pemilik/penyewa hanya muncul **setelah pesanan dibayar**. Sebelum itu, nomor HP di chat disamarkan.
+- Batal < 24 jam sebelum ambil: penyewa dapat 50% sewa + deposit penuh; 50% sisanya ke pemilik dikurangi komisi 10%.
+- Jeda 2 jam setelah jadwal kembali sebelum penyewa berikutnya bisa mengambil barang.
+- Pengembalian: penyewa menekan "Saya sudah mengembalikan" (waktu tercatat otomatis). 48 jam setelah itu, tanpa laporan masalah, pesanan selesai otomatis. Tanpa tanda kembali tidak ada refund otomatis; pesanan terlambat muncul di Admin. "Laporkan masalah" menghentikan otomatis dan admin yang memutuskan.
+- Denda telat (add-on): diambil dari deposit, untuk pemilik dikurangi komisi 10%. Klaim kerusakan lengkap = Phase 2.
