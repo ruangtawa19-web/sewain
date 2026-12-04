@@ -110,7 +110,7 @@ Login email sudah cukup untuk mulai. Untuk Google:
 
 ## Milestone 2: setup pembayaran
 
-1. **SQL**: buka [`supabase/migrations/0002_milestone2.sql`](supabase/migrations/0002_milestone2.sql) → Copy raw file → Supabase **SQL Editor** → **New query** → tempel → **Run** (harus *Success*).
+1. **SQL**: buka [`supabase/migrations/0002_milestone2.sql`](supabase/migrations/0002_milestone2.sql) → Copy raw file → Supabase **SQL Editor** → **New query** → tempel → **Run** (harus *Success*). Lalu ulangi dengan [`0003_booking_guards.sql`](supabase/migrations/0003_booking_guards.sql).
 2. **Midtrans Sandbox**: daftar gratis di [dashboard.midtrans.com](https://dashboard.midtrans.com), pastikan mode **Sandbox** (pojok kiri atas) → **Settings → Access Keys** → salin **Server Key** (`SB-Mid-server-...`).
 3. **Supabase secret key**: **Project Settings → API Keys** → bagian **Secret keys** → salin (`sb_secret_...`). Kalau belum ada, tekan **Add new secret key**.
 4. **Vercel → Settings → Environment Variables**, tambahkan:
