@@ -146,7 +146,7 @@ npm run dev
 ## Notifikasi email (Resend)
 
 - Domain pengirim: `updates.sewain.id` (diverifikasi di Resend, akun atas nama klien).
-- Env Vercel: `RESEND_API_KEY` (rahasia, tanpa NEXT_PUBLIC_). Opsional: `EMAIL_FROM` (default `SewaIn <notifikasi@updates.sewain.id>`), `CRON_SECRET`.
+- Env Vercel: `RESEND_API_KEY` (rahasia, tanpa NEXT_PUBLIC_). Opsional: `EMAIL_FROM` (default `SewaIn <onboarding@resend.dev>`, yang hanya bisa mengirim ke email pemilik akun Resend; setelah domain asli diverifikasi isi misalnya `SewaIn <notifikasi@updates.sewain.id>`), `CRON_SECRET`.
 - Email: pesanan dibayar (pemilik + penyewa), penyewa menandai kembali (pemilik), 24 jam sebelum selesai otomatis (pemilik), terlambat (penyewa + pemilik), laporan masalah (admin).
 - Bahasa mengikuti tombol ID/EN terakhir yang dipakai pengguna (disimpan di `profiles.lang`, default Bahasa Indonesia).
 - Pengingat dicek saat halaman pesanan/admin dibuka dan oleh Vercel Cron sekali sehari (08.00 WIB). Batas Resend gratis: 100 email/hari.

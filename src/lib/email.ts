@@ -5,7 +5,8 @@ import { AUTO_CONFIRM_HOURS, fmtDateTime, type Booking } from "./booking";
 import { rp, type Lang } from "./dict";
 
 const RESEND_KEY = process.env.RESEND_API_KEY ?? "";
-const FROM = process.env.EMAIL_FROM || "SewaIn <notifikasi@updates.sewain.id>";
+// Tanpa domain sendiri, Resend hanya bisa mengirim dari onboarding@resend.dev ke email pemilik akun Resend.
+const FROM = process.env.EMAIL_FROM || "SewaIn <onboarding@resend.dev>";
 export const hasEmail = Boolean(RESEND_KEY) && hasSecretKey;
 
 export const SITE_URL =
