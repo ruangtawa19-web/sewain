@@ -12,7 +12,12 @@ export async function signOut() {
 
 export async function setLang(lang: "id" | "en") {
   const { cookies } = await import("next/headers");
-  (await cookies()).set("lang", lang === "en" ? "en" : "id", { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
+  const l = lang === "en" ? "en" : "id";
+  (await cookies()).set("lang", l, { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
+  // Simpan juga di profil, supaya email ikut bahasa ini.
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getClaims();
+  if (data?.claims?.sub) await supabase.from("profiles").update({ lang: l }).eq("id", data.claims.sub);
   revalidatePath("/", "layout");
 }
 

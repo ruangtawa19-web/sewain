@@ -1,5 +1,7 @@
 "use server";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
+import { notify } from "@/lib/email";
 import { revalidatePath } from "next/cache";
 import { getSession } from "@/lib/supabase/server";
 import { getOrigin } from "@/lib/origin";
@@ -67,6 +69,7 @@ export async function markReturned(formData: FormData) {
   if (!user) redirect(`/masuk?next=/pesanan/${id}`);
   const { error } = await supabase.rpc("mark_returned", { p_id: id });
   if (error) back(id, codeOf(error.message));
+  after(() => notify("returned", id));
   revalidatePath("/pesanan");
   back(id);
 }
@@ -78,6 +81,7 @@ export async function reportProblem(formData: FormData) {
   const note = String(formData.get("note") ?? "").slice(0, 500);
   const { error } = await supabase.rpc("report_problem", { p_id: id, p_note: note });
   if (error) back(id, codeOf(error.message));
+  after(() => notify("problem", id));
   revalidatePath("/pesanan");
   back(id);
 }

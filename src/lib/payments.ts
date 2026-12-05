@@ -1,4 +1,5 @@
 import { createAdminClient, hasSecretKey } from "./supabase/admin";
+import { notify, runEmailSweep } from "./email";
 import { MIDTRANS_PROD, createSnap, getStatus, hasMidtrans, normalizeStatus, refund, type MidtransStatus } from "./midtrans";
 
 export const paymentsReady = hasMidtrans && hasSecretKey;
@@ -14,6 +15,10 @@ export async function applyMidtransStatus(s: MidtransStatus) {
     p_txn_id: s.transaction_id ?? null,
   });
   if (error) throw error;
+  if (data === "paid") {
+    const { data: b } = await admin.from("bookings").select("id").eq("code", s.order_id).maybeSingle();
+    if (b) await notify("paid", b.id);
+  }
   if (data === "conflict_refund") {
     // Dibayar setelah tanggalnya diambil orang lain: coba kembalikan otomatis.
     const { data: b } = await admin.from("bookings").select("id").eq("code", s.order_id).maybeSingle();
@@ -86,4 +91,5 @@ export async function runAutoComplete() {
   } catch {
     // diam saja: akan dicoba lagi saat halaman berikutnya dibuka
   }
+  await runEmailSweep();
 }
